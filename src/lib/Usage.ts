@@ -152,7 +152,7 @@ export function usageToStyledLines(params: {
   cliName: string;
   usage: UsageCommand;
   typoSupport: TypoSupport;
-}) {
+}): Array<string> {
   const { cliName, usage, typoSupport } = params;
 
   const lines = new Array<string>();

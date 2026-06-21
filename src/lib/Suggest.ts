@@ -4,7 +4,7 @@ export function suggestTextPushMessage(
   text: TypoText,
   query: string,
   candidates: Array<{ reference: string; hint: TypoSegment }>,
-) {
+): void {
   const reasonableHints = suggestReasonablePayloads(
     query,
     candidates.map(({ reference, hint }) => ({ reference, payload: hint })),

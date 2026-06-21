@@ -150,7 +150,7 @@ export class TypoString {
   /**
    * Predefined ellipsis segment with subtle styling.
    */
-  static elipsis = new TypoString("...", typoStyleRegularWeaker);
+  static elipsis: TypoString = new TypoString("...", typoStyleRegularWeaker);
 }
 
 /**
@@ -252,7 +252,7 @@ export class TypoGrid {
    *
    * @param cells - Ordered {@link TypoText} cells.
    */
-  pushRow(cells: Array<TypoText>) {
+  pushRow(cells: Array<TypoText>): void {
     this.#typoRows.push(cells);
   }
   /**
