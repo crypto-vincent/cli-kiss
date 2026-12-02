@@ -1,6 +1,6 @@
 import { expect, it } from "@jest/globals";
 import { TypoString, TypoText } from "../src";
-import { suggestTextPushMessage } from "../src/lib/Suggest";
+import { suggestHintMessage } from "../src/lib/Suggest";
 
 it("run", async function () {
   expectReasonables(["--flag", "--blah", "--install"], "--inst", ["--install"]);
@@ -32,7 +32,7 @@ function expectReasonables(
   reasonables: Array<string>,
 ) {
   const text = new TypoText();
-  suggestTextPushMessage(
+  suggestHintMessage(
     text,
     query,
     references.map((key) => ({ reference: key, hint: new TypoString(key) })),

@@ -1,6 +1,8 @@
 import { Command, CommandDecoder } from "./Command";
+import { completeWithReader, completionInput } from "./Complete";
 import { optionFlag, optionSingleValue } from "./Option";
 import { ReaderArgs } from "./Reader";
+import { shellCompletion } from "./Shell";
 import { typeChoice } from "./Type";
 import { TypoSupport } from "./Typo";
 import { usageToStyledLines } from "./Usage";
@@ -24,6 +26,7 @@ export type RunColorMode = "env" | "always" | "never" | "mock";
  * @param cliArgs - Raw arguments, typically `process.argv.slice(2)`.
  * @param context - Forwarded to the handler.
  * @param command - Root {@link Command}.
+ * @param options.autoComplete - Enables shell completions (default `true`).
  * @param options.colorSetup - Configures color support; enables `--color` flag if set to `"flag"`.
  * @param options.usageOnHelp - Enables `--help` flag (default `true`).
  * @param options.usageOnError - Prints usage to stderr on parse error (default `true`).
@@ -58,6 +61,7 @@ export async function runAndExit<Context>(
   context: Context,
   command: Command<Context, void>,
   options?: {
+    autoComplete?: boolean | undefined;
     colorSetup?: "flag" | RunColorMode | undefined;
     usageOnHelp?: boolean | undefined;
     usageOnError?: boolean | undefined;
@@ -66,7 +70,40 @@ export async function runAndExit<Context>(
     onExit?: ((code: number) => never) | undefined;
   },
 ): Promise<never> {
-  const readerArgs = new ReaderArgs(cliArgs);
+  const onExit = options?.onExit ?? process.exit;
+  const shellType = typeChoice("shell", ["bash", "zsh"]);
+  const [request, argument, line, cursor] = cliArgs;
+  const completionEnabled = options?.autoComplete ?? true;
+  if (
+    completionEnabled &&
+    (request === "--completions" || request === "--complations")
+  ) {
+    let script: string;
+    try {
+      script = shellCompletion(shellType.decoder(argument ?? ""), cliName);
+    } catch (error) {
+      handleError(cliName, options?.onError, error, TypoSupport.inferFromEnv());
+      return onExit(1);
+    }
+    await writeCompletionOutput(script);
+    return onExit(0);
+  }
+  const completing = completionEnabled && request === "--complete-at";
+  const input = completing
+    ? shellCompletionInput(argument, line, cursor)
+    : undefined;
+  if (completing && !input) return onExit(0);
+
+  const readerArgs = new ReaderArgs(input?.before ?? cliArgs, completing);
+  if (
+    input &&
+    (input.before.length === 0 || input.before[0] === "--completions")
+  ) {
+    optionSingleValue({
+      long: "completions",
+      type: shellType,
+    }).registerAndMakeDecoder(readerArgs);
+  }
   const preprocessors = new Array<
     (commandDecoder: CommandDecoder<Context, void>) => undefined | number
   >();
@@ -115,16 +152,25 @@ export async function runAndExit<Context>(
       return 0;
     });
   }
+  if (input) {
+    const candidates = completeWithReader(
+      command,
+      readerArgs,
+      input.partial,
+    ).filter((candidate) => !candidate.includes("\0"));
+    if (argument === "bash-edit") {
+      if (candidates.length && input.end > input.offset) {
+        await writeCompletionOutput(
+          String(Array.from(input.line.slice(0, input.end)).length),
+        );
+      }
+    } else if (candidates.length) {
+      await writeCompletionOutput(candidates.join("\0") + "\0");
+    }
+    return onExit(0);
+  }
   // TODO - the lifecycle of this function should be improved
   // TODO - how to pass the color information to the command logic ?
-  /*
-  // TODO - handle completions ?
-  readerArgs.registerFlag({
-    key: "completion",
-    shorts: [],
-    longs: ["completion"],
-  });
-  */
   const commandDecoder = command.consumeAndMakeDecoder(readerArgs);
   while (true) {
     try {
@@ -134,7 +180,6 @@ export async function runAndExit<Context>(
       }
     } catch (_) {}
   }
-  const onExit = options?.onExit ?? process.exit;
   try {
     for (const preprocessor of preprocessors) {
       const preprocessorResult = preprocessor(commandDecoder);
@@ -157,6 +202,24 @@ export async function runAndExit<Context>(
     handleError(cliName, options?.onError, parsingError, typoSupport);
     return onExit(1);
   }
+}
+
+function shellCompletionInput(shell?: string, line?: string, cursor?: string) {
+  if (line === undefined || cursor === undefined || !/^\d+$/.test(cursor))
+    return;
+  const offset = Number(cursor);
+  if (shell !== "bash" && shell !== "bash-edit" && shell !== "zsh") return;
+  const prefix = Array.from(line).slice(0, offset).join("");
+  const input = completionInput(line, prefix.length);
+  return input && { ...input, offset: prefix.length, line };
+}
+
+function writeCompletionOutput(output: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    process.stdout.write(output, (error) =>
+      error ? reject(error) : resolve(),
+    );
+  });
 }
 
 function handleError(

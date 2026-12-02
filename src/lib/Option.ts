@@ -99,6 +99,7 @@ export function optionFlag(definition: {
         shortKey: short,
         aliasLongKeys: aliases?.longs,
         aliasShortKeys: aliases?.shorts,
+        completion: type.completion,
         restGuard: () => false,
         nextGuard: () => false,
       });
@@ -187,6 +188,7 @@ export function optionSingleValue<Value>(definition: {
         shortKey: short,
         aliasLongKeys: aliases?.longs,
         aliasShortKeys: aliases?.shorts,
+        completion: type.completion,
         restGuard: () => {
           if (definition.impliedValueIfNotInlined !== undefined) {
             return false;
@@ -230,7 +232,7 @@ export function optionSingleValue<Value>(definition: {
             }
           }
           const inlined = result.value.inlined;
-          if (inlined) {
+          if (inlined !== null) {
             return decodeValue({ long, label, type, input: inlined });
           }
           if (definition.impliedValueIfNotInlined !== undefined) {
@@ -300,6 +302,8 @@ export function optionRepeatable<Value>(definition: {
         shortKey: short,
         aliasLongKeys: aliases?.longs,
         aliasShortKeys: aliases?.shorts,
+        completion: type.completion,
+        repeatable: true,
         restGuard: () => true,
         nextGuard: (value) => {
           if (value.inlined !== null) {
@@ -361,6 +365,8 @@ function setupOptionAliased(
     shortKey: string | undefined;
     aliasLongKeys: Array<string> | undefined;
     aliasShortKeys: Array<string> | undefined;
+    completion?: ((partial: string) => string[]) | undefined;
+    repeatable?: boolean;
     restGuard: ReaderOptionRestGuard;
     nextGuard: ReaderOptionNextGuard;
   },
@@ -377,6 +383,8 @@ function setupOptionAliased(
   return setupOptionMany(readerOptions, {
     longKeys,
     shortKeys,
+    completion: params.completion,
+    ...(params.repeatable ? { repeatable: true } : {}),
     restGuard: params.restGuard,
     nextGuard: params.nextGuard,
   });
@@ -387,18 +395,33 @@ function setupOptionMany(
   params: {
     longKeys: Array<string>;
     shortKeys: Array<string>;
+    completion?: ((partial: string) => string[]) | undefined;
+    repeatable?: boolean;
     restGuard: ReaderOptionRestGuard;
     nextGuard: ReaderOptionNextGuard;
   },
 ): () => Array<{ identifier: string; value: ReaderOptionValue }> {
   const { longKeys, shortKeys, restGuard, nextGuard } = params;
   const getters = new Array<ReaderOptionGetter>();
+  const completion = {
+    candidates: params.completion,
+    available: () =>
+      params.repeatable === true ||
+      getters.every((get) => get().values.length === 0),
+  };
   for (const key of longKeys) {
-    getters.push(readerOptions.registerOptionLong({ key, nextGuard }));
+    getters.push(
+      readerOptions.registerOptionLong({ key, nextGuard, completion }),
+    );
   }
   for (const key of shortKeys) {
     getters.push(
-      readerOptions.registerOptionShort({ key, restGuard, nextGuard }),
+      readerOptions.registerOptionShort({
+        key,
+        restGuard,
+        nextGuard,
+        completion,
+      }),
     );
   }
   return () => {

@@ -78,6 +78,9 @@ export function positionalRequired<Value>(definition: {
     consumeAndMakeDecoder(readerPositionals: ReaderPositionals) {
       const positional = readerPositionals.consumePositional();
       if (positional === undefined) {
+        readerPositionals.setPositionalCompletion?.(type.completion);
+      }
+      if (positional === undefined) {
         const errorText = makeErrorText(label);
         errorText.push(new TypoString(`: Is required, but was not provided.`));
         if (description) {
@@ -135,6 +138,9 @@ export function positionalOptional<Value>(definition: {
     },
     consumeAndMakeDecoder(readerPositionals: ReaderPositionals) {
       const positional = readerPositionals.consumePositional();
+      if (positional === undefined) {
+        readerPositionals.setPositionalCompletion?.(type.completion);
+      }
       return {
         decodeValue() {
           if (positional === undefined) {
@@ -193,6 +199,14 @@ export function positionalVariadics<Value>(definition: {
       const positionals = new Array<string>();
       while (true) {
         const positional = readerPositionals.consumePositional();
+        if (positional === undefined) {
+          readerPositionals.setPositionalCompletion?.((partial) => [
+            ...(type.completion?.(partial) ?? []),
+            ...(definition.endDelimiter?.startsWith(partial)
+              ? [definition.endDelimiter]
+              : []),
+          ]);
+        }
         if (
           positional === undefined ||
           positional === definition.endDelimiter

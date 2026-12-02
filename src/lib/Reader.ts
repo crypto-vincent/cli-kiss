@@ -1,4 +1,4 @@
-import { suggestTextPushMessage } from "./Suggest";
+import { suggestHintMessage } from "./Suggest";
 import {
   TypoError,
   TypoString,
@@ -12,6 +12,7 @@ import {
 export type ReaderOptionLongSpec = {
   key: string;
   nextGuard: ReaderOptionNextGuard;
+  completion?: ReaderOptionCompletion;
 };
 
 /**
@@ -20,10 +21,16 @@ export type ReaderOptionShortSpec = {
   key: string;
   restGuard: ReaderOptionRestGuard;
   nextGuard: ReaderOptionNextGuard;
+  completion?: ReaderOptionCompletion;
 };
 
 /**
  */
+type ReaderOptionCompletion = {
+  candidates?: ((partial: string) => string[]) | undefined;
+  available(): boolean;
+};
+
 export type ReaderOptionRestGuard = (rest: string) => boolean;
 
 /**
@@ -63,6 +70,9 @@ export type ReaderOptions = {
  * Positional consumption interface. Subset of {@link ReaderArgs}.
  */
 export type ReaderPositionals = {
+  setPositionalCompletion?(
+    provider: ((partial: string) => string[]) | undefined,
+  ): void;
   /**
    * Returns the next positional token, parsing intervening options as side-effects.
    *
@@ -82,6 +92,89 @@ export type ReaderPositionals = {
  * Created internally by {@link runAndExit}; exposed for advanced / custom runners.
  */
 export class ReaderArgs {
+  #completion: boolean;
+  #pendingOption: ReaderOptionCompletion | null | undefined;
+  #positionalCompletion: ((partial: string) => string[]) | null | undefined;
+
+  setPositionalCompletion(
+    provider: ((partial: string) => string[]) | undefined,
+  ): void {
+    if (this.#completion && this.#positionalCompletion === undefined) {
+      this.#positionalCompletion = provider ?? null;
+    }
+  }
+
+  complete(partial: string): string[] {
+    if (this.#pendingOption !== undefined) {
+      return partial.startsWith("-")
+        ? []
+        : (this.#pendingOption?.candidates?.(partial) ?? []);
+    }
+    const positional = this.#positionalCompletion;
+    if (this.#parsedDouble) {
+      return positional?.(partial) ?? [];
+    }
+    const longs = this.#optionLongContextByIdentifier;
+    const shorts = this.#optionShortContextByIdentifier;
+    const names = (options: typeof longs | typeof shorts, prefix: string) =>
+      [...options]
+        .filter(
+          ([name, { spec }]) =>
+            name.startsWith(prefix) && (spec.completion?.available() ?? true),
+        )
+        .map(([name]) => name);
+    const values = (
+      spec: Context<ReaderOptionLongSpec>["spec"],
+      prefix: string,
+    ) =>
+      spec.completion?.available()
+        ? (
+            spec.completion.candidates?.(partial.slice(prefix.length)) ?? []
+          ).map((value) => prefix + value)
+        : [];
+    if (partial.startsWith("--")) {
+      const equals = partial.indexOf("=");
+      if (equals < 0) return names(longs, partial);
+      const option = longs.get(partial.slice(0, equals));
+      return option ? values(option.spec, partial.slice(0, equals + 1)) : [];
+    }
+    if (partial.startsWith("-")) {
+      const candidates = [...names(longs, partial), ...names(shorts, partial)];
+      let start = 1;
+      const used = new Set<ReaderOptionCompletion>();
+      for (let end = 2; end <= partial.length; end++) {
+        const option = shorts.get("-" + partial.slice(start, end));
+        if (!option) continue;
+        const { spec } = option;
+        const rest = partial.slice(end);
+        if (rest.startsWith("="))
+          return values(spec, partial.slice(0, end + 1));
+        if (rest && spec.restGuard(rest))
+          return values(spec, partial.slice(0, end));
+        if (spec.nextGuard({ inlined: null, separated: [] }, undefined)) break;
+        if (spec.completion) used.add(spec.completion);
+        start = end;
+      }
+      if (start > 1) {
+        for (const [name, { spec }] of shorts) {
+          if (
+            spec.completion &&
+            (used.has(spec.completion) || !spec.completion.available())
+          )
+            continue;
+          if (name.slice(1).startsWith(partial.slice(start))) {
+            candidates.push(partial.slice(0, start) + name.slice(1));
+          }
+        }
+      }
+      return candidates;
+    }
+    const candidates = positional?.(partial) ?? [];
+    return partial === ""
+      ? [...candidates, ...names(longs, ""), ...names(shorts, "")]
+      : candidates;
+  }
+
   #tokens: ReadonlyArray<string>;
   #parsedIndex: number;
   #parsedDouble: boolean;
@@ -91,7 +184,8 @@ export class ReaderArgs {
   /**
    * @param tokens - Raw CLI tokens (e.g. `process.argv.slice(2)`).
    */
-  constructor(tokens: ReadonlyArray<string>) {
+  constructor(tokens: ReadonlyArray<string>, completion = false) {
+    this.#completion = completion;
     this.#tokens = tokens;
     this.#parsedIndex = 0;
     this.#parsedDouble = false;
@@ -252,7 +346,7 @@ export class ReaderArgs {
   }
 
   #consumeOptionValues(
-    context: Context<{ nextGuard: ReaderOptionNextGuard }>,
+    context: Context<ReaderOptionLongSpec>,
     valueInlined: string | null,
   ) {
     const value = { inlined: valueInlined, separated: new Array<string>() };
@@ -276,6 +370,10 @@ export class ReaderArgs {
       }
       // TODO - should we allow consuming the EOF token ?
       if (token === undefined) {
+        if (this.#completion) {
+          this.#pendingOption = spec.completion ?? null;
+          return;
+        }
         throw new TypoError(
           new TypoText(
             new TypoString(identifier, typoStyleConstants),
@@ -313,7 +411,7 @@ export class ReaderArgs {
       errorText.push(new TypoString(`, no options are registered.`));
     } else {
       errorText.push(new TypoString(`.`));
-      suggestTextPushMessage(
+      suggestHintMessage(
         errorText,
         inputIdentifier,
         candidatesIdentifiers.map((candidateIdentifier) => ({

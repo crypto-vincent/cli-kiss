@@ -1,5 +1,6 @@
-import { statSync } from "fs";
-import { suggestTextPushMessage } from "./Suggest";
+import { readdirSync, statSync } from "fs";
+import { sep } from "path";
+import { suggestHintMessage } from "./Suggest";
 import {
   TypoError,
   TypoString,
@@ -23,6 +24,13 @@ export type Type<Value> = {
    * Human-readable name shown in help and errors (e.g. `"name"`, `"context"`).
    */
   content: string; // TODO - add an enforcement mechanism for casing ?
+  /**
+   * Provides completion suggestions based on the current partial input.
+   *
+   * @param partial - Current partial input string.
+   * @returns An array of suggested completions.
+   */
+  completion?: ((partial: string) => Array<string>) | undefined;
   /**
    * Decodes a raw CLI string into `Value`.
    *
@@ -50,6 +58,16 @@ export type Type<Value> = {
 export function typeBoolean(name?: string): Type<boolean> {
   return {
     content: name ?? "boolean",
+    completion(partial: string) {
+      return [
+        ...[...typeBooleanValuesTrue].filter((value) =>
+          value.startsWith(partial.toLowerCase()),
+        ),
+        ...[...typeBooleanValuesFalse].filter((value) =>
+          value.startsWith(partial.toLowerCase()),
+        ),
+      ];
+    },
     decoder(input: string) {
       const lowerInput = input.toLowerCase();
       if (typeBooleanValuesTrue.has(lowerInput)) {
@@ -212,6 +230,7 @@ export function typeConverted<Before, After>(
 ): Type<After> {
   return {
     content: name,
+    completion: before.completion,
     decoder: (input: string) => {
       return mapper(
         TypoError.tryWithContext(
@@ -240,6 +259,7 @@ export function typeRenamed<Value>(
 ): Type<Value> {
   return {
     content: name,
+    completion: type.completion,
     decoder: (input: string) => {
       return TypoError.tryWithContext(
         () => type.decoder(input),
@@ -264,6 +284,43 @@ export function typePath(
 ): Type<string> {
   return {
     content: name ?? "path",
+    completion(partial: string) {
+      const lastSeparator = Math.max(
+        partial.lastIndexOf("/"),
+        sep === "\\" ? partial.lastIndexOf(sep) : -1,
+      );
+      const directory = partial.slice(0, lastSeparator + 1);
+      const prefix = partial.slice(lastSeparator + 1);
+      try {
+        return readdirSync(directory || ".", { withFileTypes: true }).flatMap(
+          (entry) => {
+            if (
+              !entry.name.startsWith(prefix) ||
+              (entry.name.startsWith(".") && !prefix.startsWith("."))
+            ) {
+              return [];
+            }
+            const path = directory + entry.name;
+            let kind: Pick<typeof entry, "isDirectory" | "isFile"> = entry;
+            if (entry.isSymbolicLink()) {
+              try {
+                kind = statSync(path);
+              } catch {
+                return checks?.checkSyncExistAs ? [] : [path];
+              }
+            }
+            if (kind.isDirectory())
+              return [path + (partial[lastSeparator] ?? sep)];
+            if (checks?.checkSyncExistAs === "directory") return [];
+            return checks?.checkSyncExistAs === "file" && !kind.isFile()
+              ? []
+              : [path];
+          },
+        );
+      } catch {
+        return [];
+      }
+    },
     decoder(input: string) {
       if (input.length === 0) {
         throw new Error(`Path cannot be empty`);
@@ -343,6 +400,12 @@ export function typeChoice<const Value extends string>(
   );
   return {
     content: name,
+    completion(partial: string) {
+      const normalizedPartial = normalize(partial);
+      return values.filter((value) =>
+        normalize(value).startsWith(normalizedPartial),
+      );
+    },
     decoder(input: string) {
       const value = valueByNormalized.get(normalize(input));
       if (value !== undefined) {
@@ -352,7 +415,7 @@ export function typeChoice<const Value extends string>(
       errorText.push(new TypoString(`Unknown value: `));
       errorText.push(new TypoString(`"${input}"`, typoStyleQuote));
       errorText.push(new TypoString(`.`));
-      suggestTextPushMessage(
+      suggestHintMessage(
         errorText,
         input,
         values.map((value) => ({
@@ -392,6 +455,17 @@ export function typeTuple<const Elements extends Array<any>>(
     content: elementTypes
       .map((elementType) => elementType.content)
       .join(separator),
+    completion(partial: string) {
+      if (!separator) return [];
+      const parts = partial.split(separator);
+      const prefix = parts.pop()!;
+      const start = partial.slice(0, partial.length - prefix.length);
+      const currentType = elementTypes[parts.length];
+      const suffix = parts.length < elementTypes.length - 1 ? separator : "";
+      return (currentType?.completion?.(prefix) ?? []).map(
+        (value) => start + value + suffix,
+      );
+    },
     decoder(input: string) {
       const splits = input.split(separator, elementTypes.length);
       if (splits.length !== elementTypes.length) {
@@ -445,6 +519,14 @@ export function typeList<Value>(
 ): Type<Array<Value>> {
   return {
     content: `${elementType.content}[${separator}${elementType.content}]...`,
+    completion(partial: string) {
+      if (!separator) return [];
+      const start = partial.lastIndexOf(separator) + separator.length;
+      const offset = partial.includes(separator) ? start : 0;
+      return (elementType.completion?.(partial.slice(offset)) ?? []).map(
+        (value) => partial.slice(0, offset) + value,
+      );
+    },
     decoder(input: string) {
       const splits = input.split(separator);
       return splits.map((split, index) =>
