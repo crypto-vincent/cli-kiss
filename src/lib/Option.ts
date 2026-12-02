@@ -93,6 +93,7 @@ export function optionFlag(definition: {
         shortKey: short,
         aliasLongKeys: aliases?.longs,
         aliasShortKeys: aliases?.shorts,
+        completion: type.completion,
         nextGuard: () => false,
         consumeGroupRestAsValue: false,
       });
@@ -179,6 +180,7 @@ export function optionSingleValue<Value>(definition: {
         shortKey: short,
         aliasLongKeys: aliases?.longs,
         aliasShortKeys: aliases?.shorts,
+        completion: type.completion,
         nextGuard: (value) => {
           if (definition.impliedValueIfNotInlined !== undefined) {
             return false;
@@ -287,6 +289,8 @@ export function optionRepeatable<Value>(definition: {
         shortKey: short,
         aliasLongKeys: aliases?.longs,
         aliasShortKeys: aliases?.shorts,
+        completion: type.completion,
+        repeatable: true,
         nextGuard: (value) => {
           if (value.inlined !== null) {
             return false;
@@ -348,6 +352,8 @@ function setupOptionAliased(
     shortKey: string | undefined;
     aliasLongKeys: Array<string> | undefined;
     aliasShortKeys: Array<string> | undefined;
+    completion?: ((partial: string) => string[]) | undefined;
+    repeatable?: boolean;
     nextGuard: ReaderOptionNextGuard;
     consumeGroupRestAsValue: boolean;
   },
@@ -364,6 +370,8 @@ function setupOptionAliased(
   return setupOptionMany(readerOptions, {
     longKeys,
     shortKeys,
+    completion: params.completion,
+    ...(params.repeatable ? { repeatable: true } : {}),
     nextGuard: params.nextGuard,
     consumeGroupRestAsValue: params.consumeGroupRestAsValue,
   });
@@ -374,16 +382,24 @@ function setupOptionMany(
   params: {
     longKeys: Array<string>;
     shortKeys: Array<string>;
+    completion?: ((partial: string) => string[]) | undefined;
+    repeatable?: boolean;
     nextGuard: ReaderOptionNextGuard;
     consumeGroupRestAsValue: boolean;
   },
 ): () => Array<{ identifier: string; value: ReaderOptionValue }> {
   const { longKeys, shortKeys, nextGuard, consumeGroupRestAsValue } = params;
   const getters = new Map<string, ReaderOptionGetter>();
+  const completion = {
+    candidates: params.completion,
+    available: () =>
+      params.repeatable === true ||
+      [...getters.values()].every((get) => get().length === 0),
+  };
   for (const key of longKeys) {
     getters.set(
       `--${key}`,
-      readerOptions.registerOptionLong({ key, nextGuard }),
+      readerOptions.registerOptionLong({ key, nextGuard, completion }),
     );
   }
   for (const key of shortKeys) {
@@ -393,6 +409,7 @@ function setupOptionMany(
         key,
         nextGuard,
         consumeGroupRestAsValue,
+        completion,
       }),
     );
   }
