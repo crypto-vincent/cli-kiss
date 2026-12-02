@@ -73,6 +73,29 @@ export type ReaderPositionals = {
   consumePositional(): string | undefined;
 };
 
+export type ReaderCompletionState = {
+  readonly pendingOption: ReaderOptionCompletion | null | undefined;
+  readonly positional: ((partial: string) => string[]) | null | undefined;
+  readonly optionsEnded: boolean;
+  readonly longOptions: ReadonlyMap<
+    string,
+    { readonly spec: Readonly<ReaderOptionLongSpec> }
+  >;
+  readonly shortOptions: ReadonlyMap<
+    string,
+    { readonly spec: Readonly<ReaderOptionShortSpec> }
+  >;
+  shortOptionsIn(
+    token: string,
+  ): Iterable<
+    readonly [
+      { readonly spec: Readonly<ReaderOptionShortSpec> },
+      number,
+      number | undefined,
+    ]
+  >;
+};
+
 /**
  * Core argument parser: converts raw CLI tokens into named options and positionals.
  * Options must be registered before {@link ReaderArgs.consumePositional} is called.
@@ -95,64 +118,42 @@ export class ReaderArgs {
     }
   }
 
-  complete(partial: string): string[] {
-    if (this.#pendingOption !== undefined) {
-      return partial.startsWith("-")
-        ? []
-        : (this.#pendingOption?.candidates?.(partial) ?? []);
-    }
-    if (this.#parsedDouble || !partial.startsWith("-")) {
-      const positional = this.#positionalCompletion?.(partial) ?? [];
-      return this.#parsedDouble || partial !== ""
-        ? positional
-        : [...positional, ...this.#completeOptionNames("")];
-    }
-    if (partial.startsWith("--")) {
-      const equals = partial.indexOf("=");
-      if (equals < 0) {
-        return completeOptionNames(
-          this.#optionLongContextByIdentifier,
-          partial,
-        );
-      }
-      const option = this.#optionLongContextByIdentifier.get(
-        partial.slice(0, equals),
-      );
-      return completeOptionValue(option?.spec, partial, equals + 1);
-    }
-    return this.#completeShortOptions(partial);
+  /** Records later options in the current scope without advancing the cursor. */
+  consumeOptionsAfterCursor(tokens: readonly string[]): void {
+    if (
+      this.#parsedDouble ||
+      this.#pendingOption !== undefined ||
+      tokens.length === 0
+    )
+      return;
+    const remaining = new ReaderArgs(tokens, true);
+    remaining.#optionLongContextByIdentifier =
+      this.#optionLongContextByIdentifier;
+    remaining.#optionShortContextByIdentifier =
+      this.#optionShortContextByIdentifier;
+    remaining.consumeRemainingPositionals();
   }
 
-  #completeOptionNames(partial: string): string[] {
-    return [
-      ...completeOptionNames(this.#optionLongContextByIdentifier, partial),
-      ...completeOptionNames(this.#optionShortContextByIdentifier, partial),
-    ];
+  consumeRemainingPositionals(): void {
+    while (true) {
+      try {
+        if (this.consumePositional() === undefined) return;
+      } catch {
+        // The reader has consumed the invalid token. Continue scanning.
+      }
+    }
   }
 
-  #completeShortOptions(partial: string): string[] {
-    const candidates = this.#completeOptionNames(partial);
-    const used = new Set<ReaderOptionCompletion>();
-    let start = 1;
-    for (const [option, end] of this.#shortOptionsIn(partial)) {
-      const { spec } = option;
-      const valueStart = shortOptionValueStart(spec, partial, end);
-      if (valueStart !== undefined) {
-        return completeOptionValue(spec, partial, valueStart);
-      }
-      if (spec.nextGuard({ inlined: null, separated: [] }, undefined)) break;
-      if (spec.completion) used.add(spec.completion);
-      start = end;
-    }
-    if (start === 1) return candidates;
-
-    const prefix = partial.slice(0, start);
-    const names = completeOptionNames(
-      this.#optionShortContextByIdentifier,
-      `-${partial.slice(start)}`,
-      used,
-    );
-    return [...candidates, ...names.map((name) => prefix + name.slice(1))];
+  /** Returns the parse state at the cursor after command traversal. */
+  completionState(): ReaderCompletionState {
+    return {
+      pendingOption: this.#pendingOption,
+      positional: this.#positionalCompletion,
+      optionsEnded: this.#parsedDouble,
+      longOptions: this.#optionLongContextByIdentifier,
+      shortOptions: this.#optionShortContextByIdentifier,
+      shortOptionsIn: (token) => this.#shortOptionsIn(token),
+    };
   }
 
   #tokens: ReadonlyArray<string>;
@@ -280,8 +281,7 @@ export class ReaderArgs {
     }
     if (token.startsWith("-")) {
       let start = 1;
-      for (const [option, end] of this.#shortOptionsIn(token)) {
-        const valueStart = shortOptionValueStart(option.spec, token, end);
+      for (const [option, end, valueStart] of this.#shortOptionsIn(token)) {
         const inlined =
           valueStart === undefined ? null : token.slice(valueStart);
         this.#consumeOptionValues(option, inlined);
@@ -305,14 +305,16 @@ export class ReaderArgs {
 
   *#shortOptionsIn(
     token: string,
-  ): IterableIterator<[Context<ReaderOptionShortSpec>, number]> {
+  ): IterableIterator<
+    [Context<ReaderOptionShortSpec>, number, number | undefined]
+  > {
     let start = 1;
     for (let end = 2; end <= token.length; end++) {
       const option = this.#optionShortContextByIdentifier.get(
         `-${token.slice(start, end)}`,
       );
       if (option !== undefined) {
-        yield [option, end];
+        yield [option, end, shortOptionValueStart(option.spec, token, end)];
         start = end;
       }
     }
@@ -395,41 +397,6 @@ export class ReaderArgs {
     }
     throw new TypoError(errorText);
   }
-}
-
-function completeOptionNames(
-  options: ReadonlyMap<string, Context<ReaderOptionLongSpec>>,
-  partial: string,
-  used?: ReadonlySet<ReaderOptionCompletion>,
-): string[] {
-  const names: string[] = [];
-  for (const [
-    name,
-    {
-      spec: { completion },
-    },
-  ] of options) {
-    if (
-      name.startsWith(partial) &&
-      (!completion || (!used?.has(completion) && completion.available()))
-    ) {
-      names.push(name);
-    }
-  }
-  return names;
-}
-
-function completeOptionValue(
-  spec: ReaderOptionLongSpec | undefined,
-  partial: string,
-  start: number,
-): string[] {
-  const completion = spec?.completion;
-  if (!completion?.available()) return [];
-  const prefix = partial.slice(0, start);
-  return (completion.candidates?.(partial.slice(start)) ?? []).map(
-    (value) => prefix + value,
-  );
 }
 
 function shortOptionValueStart(

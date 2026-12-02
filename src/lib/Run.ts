@@ -157,6 +157,7 @@ export async function runAndExit<Context>(
       command,
       readerArgs,
       input.partial,
+      input.after,
     ).filter((candidate) => !candidate.includes("\0"));
     if (argument === "bash-edit") {
       if (candidates.length && input.end > input.offset) {
@@ -172,14 +173,7 @@ export async function runAndExit<Context>(
   // TODO - the lifecycle of this function should be improved
   // TODO - how to pass the color TypoSupport to the command logic ?
   const commandDecoder = command.consumeAndMakeDecoder(readerArgs);
-  while (true) {
-    try {
-      const positional = readerArgs.consumePositional();
-      if (positional === undefined) {
-        break;
-      }
-    } catch (_) {}
-  }
+  readerArgs.consumeRemainingPositionals();
   try {
     for (const preprocessor of preprocessors) {
       const preprocessorResult = preprocessor(commandDecoder);

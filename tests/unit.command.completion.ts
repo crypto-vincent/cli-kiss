@@ -115,6 +115,64 @@ it("run", async function () {
     before: ["deploy"],
     partial: "--format=json l",
     end: line.indexOf(" --loud"),
+    after: ["--loud"],
+  });
+  expect(
+    complete(root, {
+      before: ["deploy"],
+      partial: "--lo",
+      after: ["--loud"],
+    }),
+  ).toStrictEqual([]);
+  expect(
+    complete(root, {
+      before: ["deploy"],
+      partial: "--for",
+      after: ["--output-format=text"],
+    }),
+  ).toStrictEqual([]);
+  expect(
+    complete(root, {
+      before: ["deploy"],
+      partial: "--lo",
+      after: ["-l"],
+    }),
+  ).toStrictEqual([]);
+  expect(
+    complete(root, {
+      before: ["deploy"],
+      partial: "--reg",
+      after: ["--region", "local"],
+    }),
+  ).toStrictEqual(["--region"]);
+  expect(
+    complete(root, {
+      before: ["deploy"],
+      partial: "--lo",
+      after: ["--", "--loud"],
+    }),
+  ).toStrictEqual(["--loud"]);
+  expect(
+    complete(root, {
+      before: ["deploy", "--format"],
+      partial: "j",
+      after: ["--loud"],
+    }),
+  ).toStrictEqual(["json"]);
+  expect(
+    complete(root, {
+      before: ["deploy"],
+      partial: "-l",
+      after: ["--loud"],
+    }),
+  ).toStrictEqual([]);
+  expect(
+    completionInput("tool deploy --lo --region local | other --loud", 16),
+  ).toStrictEqual({
+    before: ["deploy"],
+    partial: "--lo",
+    end: 16,
+    after: ["--region", "local"],
   });
   expect(executions).toStrictEqual(0);
 });
