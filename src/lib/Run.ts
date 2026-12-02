@@ -205,7 +205,11 @@ export async function runAndExit<Context>(
 }
 
 function shellCompletionInput(shell?: string, line?: string, cursor?: string) {
-  if (line === undefined || cursor === undefined || !/^\d+$/.test(cursor))
+  if (
+    line === undefined ||
+    !cursor ||
+    [...cursor].some((digit) => !"0123456789".includes(digit))
+  )
     return;
   const offset = Number(cursor);
   if (shell !== "bash" && shell !== "bash-edit" && shell !== "zsh") return;

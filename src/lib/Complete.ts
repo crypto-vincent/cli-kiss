@@ -27,7 +27,16 @@ export function completionInput(
   let quote = "";
   let started = false;
   let escaped = false;
-  for (const char of line.slice(0, cursor)) {
+  let end = 0;
+  let partialAtCursor: string | undefined;
+  for (const char of line) {
+    if (end >= cursor) {
+      partialAtCursor ??= partial;
+      if (!started || (!escaped && !quote && " \t\n|;&()".includes(char))) {
+        break;
+      }
+    }
+    end += char.length;
     if (escaped) {
       if (quote === '"' && !['"', "\\", "$", "`", "\n"].includes(char)) {
         partial += "\\";
@@ -46,7 +55,7 @@ export function completionInput(
     } else if (char === "'" || char === '"') {
       quote = char;
       started = true;
-    } else if (/[ \t\n]/.test(char)) {
+    } else if (" \t\n".includes(char)) {
       if (started) before.push(partial);
       partial = "";
       started = false;
@@ -60,21 +69,5 @@ export function completionInput(
     }
   }
   if (before.length === 0) return undefined;
-  let end = cursor;
-  if (started) {
-    for (const char of line.slice(cursor)) {
-      if (!escaped && !quote && /[ \t\n|;&()]/.test(char)) break;
-      end += char.length;
-      if (escaped) {
-        escaped = false;
-      } else if (char === quote) {
-        quote = "";
-      } else if (char === "\\" && quote !== "'") {
-        escaped = true;
-      } else if (!quote && (char === "'" || char === '"')) {
-        quote = char;
-      }
-    }
-  }
-  return { before: before.slice(1), partial, end };
+  return { before: before.slice(1), partial: partialAtCursor ?? partial, end };
 }

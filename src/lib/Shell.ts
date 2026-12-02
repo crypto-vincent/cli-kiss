@@ -2,7 +2,7 @@ export function shellCompletion(
   shell: "bash" | "zsh",
   cliName: string,
 ): string {
-  const executable = "'" + cliName.replace(/'/g, "'\\''") + "'";
+  const executable = "'" + cliName.replaceAll("'", "'\\''") + "'";
   const fn = "_cli_kiss_" + Buffer.from(cliName).toString("hex");
   if (shell === "bash") {
     return [
@@ -30,9 +30,9 @@ export function shellCompletion(
       '    local line="$READLINE_LINE" point="$READLINE_POINT" tool end',
       '    [[ -n "${line:point}" ]] || return 0',
       '    for tool in "${_cli_kiss_tools[@]}"; do',
-      '      if [[ "$line" =~ ^[[:blank:]]*"$tool"[[:blank:]] ]]; then',
+      '      if [[ "$line" == *([[:blank:]])"$tool"[[:blank:]]* ]]; then',
       '        end=$(command "$tool" --complete-at bash-edit "$line" "$point")',
-      '        if [[ "$end" =~ ^[0-9]+$ ]]; then',
+      '        if [[ -n "$end" && "$end" != *[!0123456789]* ]]; then',
       '          READLINE_LINE="${line:0:point}${line:end}"',
       "        fi",
       "        break",
@@ -53,7 +53,7 @@ export function shellCompletion(
     "  local -a candidates",
     '  while IFS= read -r -d "" candidate; do',
     '    candidates+=("$candidate")',
-    `  done < <(command ${executable} --complete-at zsh "${"${_cli_kiss_buffer-$BUFFER}"}" "${"${_cli_kiss_cursor-$CURSOR}"}")`,
+    '  done < <(command "${words[1]}" --complete-at zsh "${_cli_kiss_buffer-$BUFFER}" "${_cli_kiss_cursor-$CURSOR}")',
     '  (( ${#candidates} )) && compadd -U -- "${candidates[@]}"',
     "}",
     "if ! (( $+functions[compdef] )); then",

@@ -101,69 +101,58 @@ export class ReaderArgs {
         ? []
         : (this.#pendingOption?.candidates?.(partial) ?? []);
     }
-    const positional = this.#positionalCompletion;
-    if (this.#parsedDouble) {
-      return positional?.(partial) ?? [];
+    if (this.#parsedDouble || !partial.startsWith("-")) {
+      const positional = this.#positionalCompletion?.(partial) ?? [];
+      return this.#parsedDouble || partial !== ""
+        ? positional
+        : [...positional, ...this.#completeOptionNames("")];
     }
-    const longs = this.#optionLongContextByIdentifier;
-    const shorts = this.#optionShortContextByIdentifier;
-    const names = (options: typeof longs | typeof shorts, prefix: string) =>
-      [...options]
-        .filter(
-          ([name, { spec }]) =>
-            name.startsWith(prefix) && (spec.completion?.available() ?? true),
-        )
-        .map(([name]) => name);
-    const values = (
-      spec: Context<ReaderOptionLongSpec>["spec"],
-      prefix: string,
-    ) =>
-      spec.completion?.available()
-        ? (
-            spec.completion.candidates?.(partial.slice(prefix.length)) ?? []
-          ).map((value) => prefix + value)
-        : [];
     if (partial.startsWith("--")) {
       const equals = partial.indexOf("=");
-      if (equals < 0) return names(longs, partial);
-      const option = longs.get(partial.slice(0, equals));
-      return option ? values(option.spec, partial.slice(0, equals + 1)) : [];
-    }
-    if (partial.startsWith("-")) {
-      const candidates = [...names(longs, partial), ...names(shorts, partial)];
-      let start = 1;
-      const used = new Set<ReaderOptionCompletion>();
-      for (let end = 2; end <= partial.length; end++) {
-        const option = shorts.get("-" + partial.slice(start, end));
-        if (!option) continue;
-        const { spec } = option;
-        const rest = partial.slice(end);
-        if (rest.startsWith("="))
-          return values(spec, partial.slice(0, end + 1));
-        if (rest && spec.consumeGroupRestAsValue)
-          return values(spec, partial.slice(0, end));
-        if (spec.nextGuard({ inlined: null, separated: [] }, undefined)) break;
-        if (spec.completion) used.add(spec.completion);
-        start = end;
+      if (equals < 0) {
+        return completeOptionNames(
+          this.#optionLongContextByIdentifier,
+          partial,
+        );
       }
-      if (start > 1) {
-        for (const [name, { spec }] of shorts) {
-          if (
-            spec.completion &&
-            (used.has(spec.completion) || !spec.completion.available())
-          )
-            continue;
-          if (name.slice(1).startsWith(partial.slice(start))) {
-            candidates.push(partial.slice(0, start) + name.slice(1));
-          }
-        }
-      }
-      return candidates;
+      const option = this.#optionLongContextByIdentifier.get(
+        partial.slice(0, equals),
+      );
+      return completeOptionValue(option?.spec, partial, equals + 1);
     }
-    const candidates = positional?.(partial) ?? [];
-    return partial === ""
-      ? [...candidates, ...names(longs, ""), ...names(shorts, "")]
-      : candidates;
+    return this.#completeShortOptions(partial);
+  }
+
+  #completeOptionNames(partial: string): string[] {
+    return [
+      ...completeOptionNames(this.#optionLongContextByIdentifier, partial),
+      ...completeOptionNames(this.#optionShortContextByIdentifier, partial),
+    ];
+  }
+
+  #completeShortOptions(partial: string): string[] {
+    const candidates = this.#completeOptionNames(partial);
+    const used = new Set<ReaderOptionCompletion>();
+    let start = 1;
+    for (const [option, end] of this.#shortOptionsIn(partial)) {
+      const { spec } = option;
+      const valueStart = shortOptionValueStart(spec, partial, end);
+      if (valueStart !== undefined) {
+        return completeOptionValue(spec, partial, valueStart);
+      }
+      if (spec.nextGuard({ inlined: null, separated: [] }, undefined)) break;
+      if (spec.completion) used.add(spec.completion);
+      start = end;
+    }
+    if (start === 1) return candidates;
+
+    const prefix = partial.slice(0, start);
+    const names = completeOptionNames(
+      this.#optionShortContextByIdentifier,
+      `-${partial.slice(start)}`,
+      used,
+    );
+    return [...candidates, ...names.map((name) => prefix + name.slice(1))];
   }
 
   #tokens: ReadonlyArray<string>;
@@ -290,22 +279,18 @@ export class ReaderArgs {
       return true;
     }
     if (token.startsWith("-")) {
-      let shortIndexStart = 1;
-      let shortIndexEnd = 2;
-      while (shortIndexEnd <= token.length) {
-        const identifier = `-${token.slice(shortIndexStart, shortIndexEnd)}`;
-        const shortContext =
-          this.#optionShortContextByIdentifier.get(identifier);
-        if (shortContext !== undefined) {
-          const tokenRest = token.slice(shortIndexEnd);
-          if (this.#tryConsumeOptionShort(shortContext, tokenRest)) {
-            return true;
-          }
-          shortIndexStart = shortIndexEnd;
+      let start = 1;
+      for (const [option, end] of this.#shortOptionsIn(token)) {
+        const valueStart = shortOptionValueStart(option.spec, token, end);
+        const inlined =
+          valueStart === undefined ? null : token.slice(valueStart);
+        this.#consumeOptionValues(option, inlined);
+        if (valueStart !== undefined || end === token.length) {
+          return true;
         }
-        shortIndexEnd++;
+        start = end;
       }
-      this.#throwUnknownOptionError(`-${token.slice(shortIndexStart)}`);
+      this.#throwUnknownOptionError(`-${token.slice(start)}`);
     }
     return false;
   }
@@ -318,24 +303,19 @@ export class ReaderArgs {
     this.#throwUnknownOptionError(identifier);
   }
 
-  #tryConsumeOptionShort(
-    shortContext: Context<ReaderOptionShortSpec>,
-    tokenRest: string,
-  ): boolean {
-    if (tokenRest.startsWith("=")) {
-      this.#consumeOptionValues(shortContext, tokenRest.slice(1));
-      return true;
+  *#shortOptionsIn(
+    token: string,
+  ): IterableIterator<[Context<ReaderOptionShortSpec>, number]> {
+    let start = 1;
+    for (let end = 2; end <= token.length; end++) {
+      const option = this.#optionShortContextByIdentifier.get(
+        `-${token.slice(start, end)}`,
+      );
+      if (option !== undefined) {
+        yield [option, end];
+        start = end;
+      }
     }
-    if (tokenRest.length === 0) {
-      this.#consumeOptionValues(shortContext, null);
-      return true;
-    }
-    if (shortContext.spec.consumeGroupRestAsValue) {
-      this.#consumeOptionValues(shortContext, tokenRest);
-      return true;
-    }
-    this.#consumeOptionValues(shortContext, null);
-    return false;
   }
 
   #consumeOptionValues(
@@ -415,6 +395,51 @@ export class ReaderArgs {
     }
     throw new TypoError(errorText);
   }
+}
+
+function completeOptionNames(
+  options: ReadonlyMap<string, Context<ReaderOptionLongSpec>>,
+  partial: string,
+  used?: ReadonlySet<ReaderOptionCompletion>,
+): string[] {
+  const names: string[] = [];
+  for (const [
+    name,
+    {
+      spec: { completion },
+    },
+  ] of options) {
+    if (
+      name.startsWith(partial) &&
+      (!completion || (!used?.has(completion) && completion.available()))
+    ) {
+      names.push(name);
+    }
+  }
+  return names;
+}
+
+function completeOptionValue(
+  spec: ReaderOptionLongSpec | undefined,
+  partial: string,
+  start: number,
+): string[] {
+  const completion = spec?.completion;
+  if (!completion?.available()) return [];
+  const prefix = partial.slice(0, start);
+  return (completion.candidates?.(partial.slice(start)) ?? []).map(
+    (value) => prefix + value,
+  );
+}
+
+function shortOptionValueStart(
+  spec: ReaderOptionShortSpec,
+  token: string,
+  end: number,
+): number | undefined {
+  if (token[end] === "=") return end + 1;
+  if (spec.consumeGroupRestAsValue && end < token.length) return end;
+  return undefined;
 }
 
 function isValidOptionKey(name: string): boolean {
