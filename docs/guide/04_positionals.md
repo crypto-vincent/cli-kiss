@@ -13,8 +13,8 @@ const name = positionalRequired({
   description: "The name of the person to greet",
 });
 // Usage:
-//   my-cli Alice   →  "Alice"
-//   my-cli  →  Error: <person>: Is required, but was not provided
+//   my-cli Alice  →  "Alice"
+//   my-cli  →  throws (missing required positional argument "person")
 ```
 
 | Parameter     | Type          | Description                      |
@@ -35,8 +35,8 @@ const greeting = positionalOptional({
   default: () => "Hello",
 });
 // Usage:
-//   my-cli          →  "Hello"
-//.  my-cli Howdy    →  "Howdy"
+//   my-cli  →  "Hello"
+//   my-cli Howdy  →  "Howdy"
 ```
 
 | Parameter     | Type          | Description                                       |
@@ -56,7 +56,7 @@ const files = positionalVariadics({
   description: "Files to process",
 });
 // Usage:
-//   my-cli a.ts b.ts c.ts   →  ["a.ts", "b.ts", "c.ts"]
+//   my-cli a.ts b.ts c.ts  →  ["a.ts", "b.ts", "c.ts"]
 //   my-cli  →  []
 ```
 
@@ -71,7 +71,7 @@ const args = positionalVariadics({
   description: "Arguments (end with STOP)",
 });
 // Usage:
-//   my-cli foo bar STOP   →  ["foo", "bar"]
+//   my-cli foo bar STOP  →  ["foo", "bar"]
 ```
 
 | Parameter      | Type          | Description                          |
