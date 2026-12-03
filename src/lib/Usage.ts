@@ -13,7 +13,8 @@ import {
 } from "./Typo";
 
 /**
- * Usage model. Produced by {@link CommandDecoder.generateUsage}, consumed by {@link usageToStyledLines}.
+ * Usage model. Produced by {@link CommandDecoder.generateUsage}, consumed by
+ * {@link usageToStyledLines}.
  */
 export type UsageCommand = {
   /**
@@ -93,7 +94,8 @@ export type UsageOption = {
   /**
    * Extra annotation appended to the option label in help.
    */
-  annotation?: string | undefined; // TODO - maybe prefix/postfix would be more useful
+  // TODO - maybe prefix/postfix would be more useful
+  annotation?: string | undefined;
   /**
    * Help text.
    */
@@ -105,8 +107,8 @@ export type UsageOption = {
 };
 
 /**
- * Converts a {@link UsageCommand} model into an array of styled lines ready to be
- * joined with `"\n"` and printed to the terminal.
+ * Renders a {@link UsageCommand} as styled lines.
+ * Join them with `"\n"` before printing to the terminal.
  *
  * The output format is:
  * ```
@@ -129,7 +131,7 @@ export type UsageOption = {
  *   <command line>
  *
  * ```
- * Sections that have no entries are omitted. The trailing empty line is always included.
+ * Omits empty sections and appends an empty line.
  *
  * Column alignment per section via {@link TypoGrid}.
  *
@@ -140,10 +142,12 @@ export type UsageOption = {
  *
  * @example
  * ```ts
- * const lines = usageToStyledLines({
+ * import * as cli from "cli-kiss";
+ *
+ * const lines = cli.usageToStyledLines({
  *   cliName: "my-cli",
  *   usage: commandDecoder.generateUsage(),
- *   typoSupport: TypoSupport.tty(),
+ *   typoSupport: cli.TypoSupport.tty(),
  * });
  * process.stdout.write(lines.join("\n"));
  * ```

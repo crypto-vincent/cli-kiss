@@ -1,6 +1,5 @@
 import { expect, it } from "@jest/globals";
-import { TypoString, TypoText } from "../src";
-import { suggestTextPushMessage } from "../src/lib/Suggest";
+import * as cli from "../src";
 
 it("run", async function () {
   expectReasonables(["--flag", "--blah", "--install"], "--inst", ["--install"]);
@@ -31,11 +30,14 @@ function expectReasonables(
   query: string,
   reasonables: Array<string>,
 ) {
-  const text = new TypoText();
-  suggestTextPushMessage(
+  const text = new cli.TypoText();
+  cli.suggestTextPushMessage(
     text,
     query,
-    references.map((key) => ({ reference: key, hint: new TypoString(key) })),
+    references.map((key) => ({
+      reference: key,
+      hint: new cli.TypoString(key),
+    })),
   );
   expect(text.computeRawString()).toStrictEqual(
     " Did you mean: " + reasonables.join(", ") + " ?",

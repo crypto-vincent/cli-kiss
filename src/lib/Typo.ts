@@ -144,7 +144,8 @@ export class TypoString {
    * Returns the raw text.
    */
   getRawString(): string {
-    // TODO - should there be a global config or smthg instead of passing support everywhere?
+    // TODO - should there be a global config or smthg instead of passing
+    // support everywhere?
     return this.#value;
   }
   /**
@@ -240,7 +241,7 @@ export class TypoText {
 
 /**
  * Column-aligned grid of {@link TypoText} cells.
- * Each column is padded to the widest cell (raw chars); the last column is not padded.
+ * Pads each column to its widest cell, except the last column.
  */
 export class TypoGrid {
   #typoRows: Array<Array<TypoText>>;
@@ -302,14 +303,16 @@ export class TypoGrid {
 }
 
 /**
- * `Error` subclass with a {@link TypoText} styled message for rich terminal output.
+ * `Error` subclass with a {@link TypoText} styled message for rich terminal
+ * output.
  * Chains `TypoError` sources after `": "`.
  */
 export class TypoError extends Error {
   #typoText: TypoText;
   /**
    * @param currentTypoText - Styled message for this error.
-   * @param source - Optional cause; `TypoError` chains styled text, `Error` appends `.message`, else `String()`.
+   * @param source - Optional cause; `TypoError` chains styled text, `Error`
+   *   appends `.message`, else `String()`.
    */
   constructor(currentTypoText: TypoText, source?: unknown) {
     const typoText = new TypoText();
@@ -335,11 +338,13 @@ export class TypoError extends Error {
     return this.#typoText.computeStyledString(typoSupport);
   }
   /**
-   * Runs `thrower`; wraps any thrown error as a `TypoError` with `context()` prepended.
+   * Runs `thrower`; wraps any thrown error as a `TypoError` with `context()`
+   * prepended.
    *
    * @typeParam Value - Return type of `thrower`.
    * @param thrower - Function to execute; result passed through on success.
-   * @param context - Produces the {@link TypoText} prepended to the caught error.
+   * @param context - Produces the {@link TypoText} prepended to the caught
+   *   error.
    * @returns Value from `thrower`.
    * @throws `TypoError` wrapping the original error with context prepended.
    */
@@ -382,7 +387,7 @@ export class TypoSupport {
     return new TypoSupport("mock");
   }
   /**
-   * Auto-detects styling mode from the process environment on best-effort basis.
+   * Infers the styling mode from the process environment.
    */
   static inferFromEnv(): TypoSupport {
     if (!process || !process.env || !process.stdout) {
@@ -450,7 +455,17 @@ export class TypoSupport {
       const strikethroughCode = typoStyle.strikethrough
         ? ttyCodeStrikethrough
         : "";
-      return `${fgColorCode}${bgColorCode}${boldCode}${dimCode}${italicCode}${underlineCode}${strikethroughCode}${styledValue}${ttyCodeReset}`;
+      return (
+        fgColorCode +
+        bgColorCode +
+        boldCode +
+        dimCode +
+        italicCode +
+        underlineCode +
+        strikethroughCode +
+        styledValue +
+        ttyCodeReset
+      );
     }
     if (this.#kind === "mock") {
       const fgColorPart = typoStyle.fgColor
@@ -473,7 +488,8 @@ export class TypoSupport {
     throw new Error(`Unknown TypoSupport kind: ${this.#kind}`);
   }
   /**
-   * Formats any thrown value as `"Error: <message>"` with {@link typoStyleFailure} on the prefix.
+   * Formats any thrown value as `"Error: <message>"` and
+   * applies {@link typoStyleFailure} to the prefix.
    *
    * @param error - Any thrown value.
    * @returns Styled error string.

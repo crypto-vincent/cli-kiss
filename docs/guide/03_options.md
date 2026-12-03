@@ -8,7 +8,9 @@ Named `--` arguments (or `-` for short forms). Declared in the `options` map of
 Present or absent. Also accepts `--flag=true` / `--flag=no`.
 
 ```ts
-const verbose = optionFlag({
+import * as cli from "cli-kiss";
+
+const verbose = cli.optionFlag({
   long: "verbose",
   short: "v",
   description: "Enable verbose output",
@@ -39,10 +41,10 @@ multiple values.
 Exactly one typed value.
 
 ```ts
-const output = optionSingleValue({
+const output = cli.optionSingleValue({
   long: "output",
   short: "o",
-  type: typePath(),
+  type: cli.typePath(),
   description: "Output directory",
   fallbackValueIfAbsent: () => "dist/",
 });
@@ -52,26 +54,26 @@ const output = optionSingleValue({
 // (absent)         →  "dist/"
 ```
 
-| Parameter                  | Type                  | Description                                                                |
-| -------------------------- | --------------------- | -------------------------------------------------------------------------- |
-| `long`                     | `string`              | Long option name                                                           |
-| `short`                    | `string?`             | Short option name                                                          |
-| `type`                     | `Type<Value>`         | Decoder for the value                                                      |
-| `description`              | `string?`             | Help text                                                                  |
-| `hint`                     | `string?`             | Short note in parentheses                                                  |
-| `fallbackValueIfAbsent`    | `() => Value`         | Value when option is absent — **throw** to make it required                |
-| `impliedValueIfNotInlined` | `() => Value?`        | Value when option is present but has no inline value (e.g. `--long` alone) |
-| `aliases`                  | `{ longs?, shorts? }` | Additional names                                                           |
+- `long` — `string` — Long option name
+- `short` — `string?` — Short option name
+- `type` — `Type<Value>` — Decoder for the value
+- `description` — `string?` — Help text
+- `hint` — `string?` — Short note in parentheses
+- `fallbackValueIfAbsent` — `() => Value` — Value when option is absent —
+  **throw** to make it required
+- `impliedValueIfNotInlined` — `() => Value?` — Value when option is present but
+  has no inline value (e.g. `--long` alone)
+- `aliases` — `{ longs?, shorts? }` — Additional names
 
 ## `optionRepeatable` — collect multiple values
 
 Collects every occurrence into an array.
 
 ```ts
-const files = optionRepeatable({
+const files = cli.optionRepeatable({
   long: "file",
   short: "f",
-  type: typePath("FILE_PATH"),
+  type: cli.typePath("FILE_PATH"),
   description: "Input file (may be repeated)",
 });
 // --file a.ts --file b.ts   →  ["a.ts", "b.ts"]
@@ -92,7 +94,7 @@ const files = optionRepeatable({
 All three option creators accept an `aliases` field for alternative names:
 
 ```ts
-optionFlag({
+cli.optionFlag({
   long: "dry-run",
   aliases: { longs: ["dryrun"], shorts: ["n"] },
   description: "Print actions without executing them",

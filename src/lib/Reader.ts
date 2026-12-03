@@ -56,7 +56,7 @@ export type ReaderOptions = {
  */
 export type ReaderPositionals = {
   /**
-   * Returns the next positional token, parsing intervening options as side-effects.
+   * Parses intervening options and returns the next positional token.
    *
    * @returns The next positional, or `undefined` when exhausted.
    * @throws on an unrecognised option.
@@ -65,13 +65,13 @@ export type ReaderPositionals = {
 };
 
 /**
- * Core argument parser: converts raw CLI tokens into named options and positionals.
- * Options must be registered before {@link ReaderArgs.consumePositional} is called.
+ * Parses raw CLI tokens into named options and positionals.
+ * Register options before calling {@link ReaderArgs.consumePositional}.
  *
  * Supported syntax: `--name`, `--name value`, `--name=value`,
  * `-n`, `-n value`, `-nvalue`, `-abc` (stacked), `--` (end-of-options).
  *
- * Created internally by {@link runAndExit}; exposed for advanced / custom runners.
+ * {@link runAndExit} creates this reader. Custom runners can use it directly.
  */
 export class ReaderArgs {
   #tokens: ReadonlyArray<string>;
@@ -126,14 +126,16 @@ export class ReaderArgs {
       const slicedIdentifier = identifier.slice(0, 1 + i);
       if (this.#optionShortContextByIdentifier.has(slicedIdentifier)) {
         throw new Error(
-          `Option ${identifier} overlap with shorter option: ${slicedIdentifier}.`,
+          `Option ${identifier} overlap with shorter option: ` +
+            `${slicedIdentifier}.`,
         );
       }
     }
     for (const otherIdentifier of this.#optionShortContextByIdentifier.keys()) {
       if (otherIdentifier.startsWith(identifier)) {
         throw new Error(
-          `Option ${identifier} overlap with longer option: ${otherIdentifier}.`,
+          `Option ${identifier} overlap with longer option: ` +
+            `${otherIdentifier}.`,
         );
       }
     }
@@ -147,7 +149,7 @@ export class ReaderArgs {
   }
 
   /**
-   * Returns the next positional token; parses intervening options as a side-effect.
+   * Parses intervening options and returns the next positional token.
    * All tokens after `--` are treated as positionals.
    *
    * @returns The next positional, or `undefined` when exhausted.
@@ -273,7 +275,8 @@ export class ReaderArgs {
         throw new TypoError(
           new TypoText(
             new TypoString(identifier, typoStyleConstants),
-            new TypoString(`: Requires a value, but got end of input.`), // TODO - hint at option value syntax ?
+            // TODO - hint at option value syntax ?
+            new TypoString(`: Requires a value, but got end of input.`),
           ),
         );
       }

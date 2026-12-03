@@ -1,55 +1,57 @@
 import { expect, it } from "@jest/globals";
-import {
-  command,
-  operation,
-  optionFlag,
-  optionRepeatable,
-  optionSingleValue,
-  runAndExit,
-  typeNumber,
-  typeUrl,
-} from "../src";
+import * as cli from "../src";
 
 it("run", async function () {
   await testCase(
     ["hello"],
-    '{{Error:}@darkRed}+ Unexpected argument: {{"hello"}@darkYellow}+.', // TODO - should we recommend help here ?
+    // TODO - should we recommend help here ?
+    '{{Error:}@darkRed}+ Unexpected argument: {{"hello"}@darkYellow}+.',
   );
   await testCase(
     ["--nope"],
-    '{{Error:}@darkRed}+ Unknown option: {{"--nope"}@darkYellow}+. Did you mean: {{--help}@darkCyan}+, {{--flag}@darkCyan}+, {{--repeatable}@darkCyan}+, {{...}-}* ?',
+    '{{Error:}@darkRed}+ Unknown option: {{"--nope"}@darkYellow}+. Did ' +
+      "you mean: {{--help}@darkCyan}+, {{--flag}@darkCyan}+, " +
+      "{{--repeatable}@darkCyan}+, {{...}-}* ?",
   );
   await testCase(
     ["--repeat"],
-    '{{Error:}@darkRed}+ Unknown option: {{"--repeat"}@darkYellow}+. Did you mean: {{--repeatable}@darkCyan}+ ?',
+    '{{Error:}@darkRed}+ Unknown option: {{"--repeat"}@darkYellow}+. Did ' +
+      "you mean: {{--repeatable}@darkCyan}+ ?",
   );
   await testCase(
     ["--single-value=a", "--single-value=b"],
-    "{{Error:}@darkRed}+ {{--single-value}@darkCyan}+: Must not be set multiple times.",
+    "{{Error:}@darkRed}+ {{--single-value}@darkCyan}+: Must not be set " +
+      "multiple times.",
   );
   await testCase(
     ["--single-value"],
-    "{{Error:}@darkRed}+ {{--single-value}@darkCyan}+: Requires a value, but got end of input.",
+    "{{Error:}@darkRed}+ {{--single-value}@darkCyan}+: Requires a value, " +
+      "but got end of input.",
   );
   await testCase(
     [],
-    "{{Error:}@darkRed}+ {{--single-value}@darkCyan}+: {{<location>}@darkBlue}+: Is required, but was not set.",
+    "{{Error:}@darkRed}+ {{--single-value}@darkCyan}+: " +
+      "{{<location>}@darkBlue}+: Is required, but was not set.",
   );
   await testCase(
     ["--single-value=invalid"],
-    '{{Error:}@darkRed}+ {{--single-value}@darkCyan}+: {{<location>}@darkBlue}+: Not an URL: {{"invalid"}@darkYellow}+.',
+    "{{Error:}@darkRed}+ {{--single-value}@darkCyan}+: " +
+      '{{<location>}@darkBlue}+: Not an URL: {{"invalid"}@darkYellow}+.',
   );
   await testCase(
     ["--repeatable=invalid"],
-    '{{Error:}@darkRed}+ {{--repeatable}@darkCyan}+: {{<index>}@darkBlue}+: Not a number: {{"invalid"}@darkYellow}+.',
+    "{{Error:}@darkRed}+ {{--repeatable}@darkCyan}+: " +
+      '{{<index>}@darkBlue}+: Not a number: {{"invalid"}@darkYellow}+.',
   );
   await testCase(
     ["--flag", "-f"],
-    "{{Error:}@darkRed}+ {{--flag}@darkCyan}+, {{-f}@darkCyan}+: Must not be set multiple times.",
+    "{{Error:}@darkRed}+ {{--flag}@darkCyan}+, {{-f}@darkCyan}+: Must " +
+      "not be set multiple times.",
   );
   await testCase(
     ["--flag=invalid"],
-    '{{Error:}@darkRed}+ {{--flag}@darkCyan}+: {{value}@darkMagenta}+: Not a boolean: {{"invalid"}@darkYellow}+.',
+    "{{Error:}@darkRed}+ {{--flag}@darkCyan}+: {{value}@darkMagenta}+: " +
+      'Not a boolean: {{"invalid"}@darkYellow}+.',
   );
 });
 
@@ -57,19 +59,19 @@ async function testCase(args: Array<string>, error: string) {
   const onLogStdOut = makeMocked<string, void>([]);
   const onLogStdErr = makeMocked<string, void>([null as unknown as void]);
   const onExit = makeMocked<number, never>([null as never]);
-  const rootCommand = command<void, void>(
+  const rootCommand = cli.command<void, void>(
     { description: "" },
-    operation(
+    cli.operation(
       {
         options: {
-          optionFlag: optionFlag({ long: "flag", short: "f" }),
-          optionRepeatable: optionRepeatable({
+          optionFlag: cli.optionFlag({ long: "flag", short: "f" }),
+          optionRepeatable: cli.optionRepeatable({
             long: "repeatable",
-            type: typeNumber("index"),
+            type: cli.typeNumber("index"),
           }),
-          optionSingleValue: optionSingleValue({
+          optionSingleValue: cli.optionSingleValue({
             long: "single-value",
-            type: typeUrl("location"),
+            type: cli.typeUrl("location"),
           }),
         },
         positionals: [],
@@ -79,7 +81,7 @@ async function testCase(args: Array<string>, error: string) {
   );
   console.log = onLogStdOut.call;
   console.error = onLogStdErr.call;
-  await runAndExit("my-cli", args, null, rootCommand, {
+  await cli.runAndExit("my-cli", args, null, rootCommand, {
     buildVersion: "1.0.0",
     usageOnError: false,
     colorSetup: "mock",
@@ -98,9 +100,9 @@ function makeMocked<P, R>(returns: Array<R>) {
       history.push(p);
       if (history.length > returns.length) {
         throw new Error(
-          `Mocked function called more times than expected. History: ${JSON.stringify(
-            history,
-          )}, returns: ${JSON.stringify(returns)}`,
+          "Mocked function called more times than expected. " +
+            `History: ${JSON.stringify(history)}, ` +
+            `returns: ${JSON.stringify(returns)}`,
         );
       }
       return returns[history.length - 1]!;

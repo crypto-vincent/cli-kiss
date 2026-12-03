@@ -7,12 +7,14 @@ Three factory functions cover every use-case.
 No subcommands — directly runs an operation.
 
 ```ts
-const greet = command(
+import * as cli from "cli-kiss";
+
+const greet = cli.command(
   { description: "Greet a user" },
-  operation(
+  cli.operation(
     {
       options: {},
-      positionals: [positionalRequired({ type: typeString("name") })],
+      positionals: [cli.positionalRequired({ type: cli.typeString("name") })],
     },
     async function (_ctx, { positionals: [name] }) {
       console.log(`Hello, ${name}!`);
@@ -26,30 +28,32 @@ const greet = command(
 User must pick one of several sub-actions.
 
 ```ts
-const rootCmd = commandWithSubcommands(
+import * as cli from "cli-kiss";
+
+const rootCmd = cli.commandWithSubcommands(
   { description: "My deployment CLI" },
   // This operation runs before the subcommand is selected.
   // Its return value becomes the subcommand's context.
-  operation({ options: {}, positionals: [] }, async function (_ctx) {
+  cli.operation({ options: {}, positionals: [] }, async function (_ctx) {
     return { db: "postgres://localhost/mydb" };
   }),
   {
-    deploy: command(
+    deploy: cli.command(
       { description: "Deploy the latest build" },
-      operation({ options: {}, positionals: [] }, async function (ctx) {
+      cli.operation({ options: {}, positionals: [] }, async function (ctx) {
         console.log(`Deploying with DB: ${ctx.db}`);
       }),
     ),
-    rollback: command(
+    rollback: cli.command(
       { description: "Rollback to the previous release" },
-      operation({ options: {}, positionals: [] }, async function (ctx) {
+      cli.operation({ options: {}, positionals: [] }, async function (ctx) {
         console.log(`Rolling back, DB: ${ctx.db}`);
       }),
     ),
   },
 );
 
-await runAndExit("deploy-cli", process.argv.slice(2), undefined, rootCmd);
+await cli.runAndExit("deploy-cli", process.argv.slice(2), undefined, rootCmd);
 ```
 
 Check it:
@@ -77,15 +81,15 @@ Keys are the tokens users must type.
 Splits a command into reusable steps with no extra user-visible token.
 
 ```ts
-const authenticatedDeploy = commandChained(
+const authenticatedDeploy = cli.commandChained(
   { description: "Authenticate then deploy" },
   // Stage 1: parse a --token option and forward the token as context
-  operation(
+  cli.operation(
     {
       options: {
-        token: optionSingleValue({
+        token: cli.optionSingleValue({
           long: "token",
-          type: typeString("secret"),
+          type: cli.typeString("secret"),
           description: "API token",
           fallbackValueIfAbsent: function () {
             const t = process.env.API_TOKEN;
@@ -99,9 +103,9 @@ const authenticatedDeploy = commandChained(
     async (_ctx, { options: { token } }) => ({ token }),
   ),
   // Stage 2: receives { token } as context
-  command(
+  cli.command(
     { description: "Deploy with auth token" },
-    operation({ options: {}, positionals: [] }, async ({ token }) => {
+    cli.operation({ options: {}, positionals: [] }, async ({ token }) => {
       console.log(`Deploying with token: ${token}`);
     }),
   ),
@@ -114,32 +118,29 @@ All stages share a single flat usage — users see one combined command.
 
 Every command accepts a metadata object:
 
-| Field         | Type         | Description                                       |
-| ------------- | ------------ | ------------------------------------------------- |
-| `description` | `string`     | Short description shown in help output            |
-| `hint`        | `string?`    | Note shown in parentheses next to the description |
-| `details`     | `string[]?`  | Extra lines printed below the description         |
-| `examples`    | `Example[]?` | Usage examples shown in the `Examples:` section   |
+- `description` — `string` — Short description shown in help output
+- `hint` — `string?` — Note shown in parentheses next to the description
+- `details` — `string[]?` — Extra lines printed below the description
+- `examples` — `Example[]?` — Usage examples shown in the `Examples:` section
 
 Each `Example` entry has:
 
-| Field         | Type           | Description                                             |
-| ------------- | -------------- | ------------------------------------------------------- |
-| `explanation` | `string`       | Comment line shown above the example command            |
-| `commandArgs` | `CommandArg[]` | Ordered list of arguments to render on the command line |
+- `explanation` — `string` — Comment line shown above the example command
+- `commandArgs` — `CommandArg[]` — Ordered list of arguments to render on the
+  command line
 
 Each `CommandArg` is one of:
 
-| Shape                                                                   | Renders as            |
-| ----------------------------------------------------------------------- | --------------------- |
-| `string`                                                                | literal text          |
-| `{ positional: string }`                                                | positional label      |
-| `{ subcommand: string }`                                                | subcommand name       |
-| `{ option: { long: string; inlined?: string; separated?: string[] } }`  | `--long[=val] [args]` |
-| `{ option: { short: string; inlined?: string; separated?: string[] } }` | `-s[=val] [args]`     |
+- `string` — literal text
+- `{ positional: string }` — positional label
+- `{ subcommand: string }` — subcommand name
+- `{ option: { long: string; inlined?: string; separated?: string[] } }` —
+  `--long[=val] [args]`
+- `{ option: { short: string; inlined?: string; separated?: string[] } }` —
+  `-s[=val] [args]`
 
 ```ts
-command(
+cli.command(
   {
     description: "Deploy the application",
     hint: "experimental",

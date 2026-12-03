@@ -1,52 +1,44 @@
 import { expect, it } from "@jest/globals";
-import {
-  command,
-  operation,
-  optionFlag,
-  optionRepeatable,
-  optionSingleValue,
-  ReaderArgs,
-  typeString,
-} from "../src";
+import * as cli from "../src";
 
 it("run", async function () {
-  const cmd = command(
+  const cmd = cli.command(
     { description: "Description" },
-    operation(
+    cli.operation(
       {
         options: {
-          option: optionRepeatable({
+          option: cli.optionRepeatable({
             long: "option",
-            type: typeString(),
+            type: cli.typeString(),
             aliases: {
               longs: ["option-alias1", "option-alias2"],
               shorts: ["pts", "o"],
             },
           }),
-          flag1: optionFlag({
+          flag1: cli.optionFlag({
             long: "flag1",
             aliases: { longs: ["flag1-alias"], shorts: ["fa"] },
           }),
-          flag2: optionFlag({
+          flag2: cli.optionFlag({
             long: "flag2",
             aliases: { longs: ["flag2-alias"], shorts: ["fb"] },
           }),
-          weird: optionRepeatable({
+          weird: cli.optionRepeatable({
             long: "2",
             aliases: { shorts: ["2o"] },
-            type: typeString(),
+            type: cli.typeString(),
           }),
-          v1: optionSingleValue({
+          v1: cli.optionSingleValue({
             long: "v1",
             aliases: { shorts: ["va"] },
-            type: typeString(),
+            type: cli.typeString(),
             impliedValueIfNotInlined: () => "bypass",
             fallbackValueIfAbsent: () => undefined,
           }),
-          v2: optionSingleValue({
+          v2: cli.optionSingleValue({
             long: "v2",
             aliases: { shorts: ["vb"] },
-            type: typeString(),
+            type: cli.typeString(),
             impliedValueIfNotInlined: () => "bypass",
             fallbackValueIfAbsent: () => undefined,
           }),
@@ -58,7 +50,7 @@ it("run", async function () {
       },
     ),
   );
-  const readerArgs = new ReaderArgs([
+  const readerArgs = new cli.ReaderArgs([
     "--option=1.1",
     "--option-alias1=1.2",
     "--option-alias2",

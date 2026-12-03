@@ -20,7 +20,7 @@
     "format": "prettier --write .",
     "checks": "tsc --noEmit --skipLibCheck && prettier --check .",
     "tests": "jest --config jest.config.ts",
-    "build": "tsup src/index.ts --dts --clean --minify --sourcemap --out-dir dist",
+    "build": "tsup src/index.ts --dts --clean --minify --sourcemap -d dist",
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs"
   }

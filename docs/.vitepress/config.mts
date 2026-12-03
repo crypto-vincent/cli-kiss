@@ -10,7 +10,10 @@ export default defineConfig({
       "style",
       {},
       `
-      .VPDoc div[class*="language-"] code { font-size: 0.8em; line-height: 1.6; }
+      .VPDoc div[class*="language-"] code {
+        font-size: 0.8em;
+        line-height: 1.6;
+      }
       `,
     ],
   ],

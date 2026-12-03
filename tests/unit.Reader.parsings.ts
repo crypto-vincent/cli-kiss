@@ -1,8 +1,8 @@
 import { expect, it } from "@jest/globals";
-import { ReaderArgs } from "../src";
+import * as cli from "../src";
 
 it("run", async function () {
-  const readerArgs1 = new ReaderArgs(["--val=1", "A", "B", "STOP", "C"]);
+  const readerArgs1 = new cli.ReaderArgs(["--val=1", "A", "B", "STOP", "C"]);
   const kOptionVariadicStop = readerArgs1.registerOptionLong({
     key: "val",
     nextGuard: (value, nextArg) =>
@@ -15,7 +15,7 @@ it("run", async function () {
     { inlined: "1", separated: ["A", "B", "STOP"] },
   ]);
 
-  const readerArgs2 = new ReaderArgs(["--val=1", "A", "B", "C"]);
+  const readerArgs2 = new cli.ReaderArgs(["--val=1", "A", "B", "C"]);
   const kOptionVariadicFull = readerArgs2.registerOptionLong({
     key: "val",
     nextGuard: (_value, nextArg) => nextArg !== undefined,
@@ -25,7 +25,7 @@ it("run", async function () {
     { inlined: "1", separated: ["A", "B", "C"] },
   ]);
 
-  const readerArgs3 = new ReaderArgs(["--val=2", "A", "B", "--val=1", "C"]);
+  const readerArgs3 = new cli.ReaderArgs(["--val=2", "A", "B", "--val=1", "C"]);
   const kOptionVariadicKeyed = readerArgs3.registerOptionLong({
     key: "val",
     nextGuard: (value) => value.separated.length < Number(value.inlined ?? "0"),

@@ -4,7 +4,7 @@ import { ReaderArgs } from "./Reader";
 import { UsageOption, UsagePositional } from "./Usage";
 
 /**
- * Options, positionals, and an async handler that together form the logic of a CLI command.
+ * Defines a command’s options, positionals, and async handler.
  *
  * Created with {@link operation} and passed to {@link command},
  * {@link commandWithSubcommands}, or {@link commandChained}.
@@ -65,7 +65,8 @@ export type OperationInterpreter<Context, Result> = {
 /**
  * Creates an {@link Operation} from options, positionals, and an async handler.
  *
- * The `handler` receives `context` and `inputs` with decoded `options` and `positionals`.
+ * The `handler` receives `context` and the decoded inputs.
+ * Those inputs contain `options` and `positionals`.
  *
  * @typeParam Context - Context type accepted by the handler.
  * @typeParam Result - Return type of the handler.
@@ -80,13 +81,21 @@ export type OperationInterpreter<Context, Result> = {
  *
  * @example
  * ```ts
- * const greetOperation = operation(
+ * import * as cli from "cli-kiss";
+ *
+ * const greetOperation = cli.operation(
  *   {
  *     options: {
- *       loud: optionFlag({ long: "loud", description: "Print in uppercase" }),
+ *       loud: cli.optionFlag({
+ *         long: "loud",
+ *         description: "Print in uppercase",
+ *       }),
  *     },
  *     positionals: [
- *       positionalRequired({ type: type("name"), description: "Name to greet" }),
+ *       cli.positionalRequired({
+ *         type: cli.typeString("name"),
+ *         description: "Name to greet",
+ *       }),
  *     ],
  *   },
  *   async function (_ctx, { options: { loud }, positionals: [name] }) {

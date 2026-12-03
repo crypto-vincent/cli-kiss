@@ -1,87 +1,74 @@
 import { expect, it } from "@jest/globals";
-import {
-  command,
-  Command,
-  commandChained,
-  commandWithSubcommands,
-  operation,
-  optionFlag,
-  optionRepeatable,
-  optionSingleValue,
-  positionalOptional,
-  positionalRequired,
-  positionalVariadics,
-  ReaderArgs,
-  typeList,
-  typeNumber,
-  typeString,
-} from "../src";
+import * as cli from "../src";
 
-const rootCommand = commandChained(
+const rootCommand = cli.commandChained(
   { description: "?" },
-  operation(
+  cli.operation(
     {
       options: {
-        flagPositive: optionFlag({
+        flagPositive: cli.optionFlag({
           short: "fp",
           long: "flag-positive",
           default: true,
         }),
-        flagNegative: optionFlag({
+        flagNegative: cli.optionFlag({
           short: "fn",
           long: "flag-negative",
           default: false,
         }),
       },
-      positionals: [positionalRequired({ type: typeNumber() })],
+      positionals: [cli.positionalRequired({ type: cli.typeNumber() })],
     },
     async function (context, inputs) {
       return { at: "root", context, inputs };
     },
   ),
-  commandWithSubcommands<any, any, any>(
+  cli.commandWithSubcommands<any, any, any>(
     { description: "?" },
-    operation(
+    cli.operation(
       {
         options: {
-          string: optionSingleValue({
+          string: cli.optionSingleValue({
             long: "string-option",
-            type: typeString(),
+            type: cli.typeString(),
             fallbackValueIfAbsent: () => undefined,
           }),
-          number: optionRepeatable({
+          number: cli.optionRepeatable({
             long: "number-option",
-            type: typeList(typeNumber()),
+            type: cli.typeList(cli.typeNumber()),
           }),
         },
-        positionals: [positionalRequired({ type: typeNumber() })],
+        positionals: [cli.positionalRequired({ type: cli.typeNumber() })],
       },
       async function (context, inputs) {
         return { at: "mid", context, inputs };
       },
     ),
     {
-      sub1: command(
+      sub1: cli.command(
         { description: "?" },
-        operation(
+        cli.operation(
           {
             options: {},
-            positionals: [positionalRequired({ type: typeString() })],
+            positionals: [cli.positionalRequired({ type: cli.typeString() })],
           },
           async function (context, inputs) {
             return { at: "sub1", context, inputs };
           },
         ),
       ),
-      sub2: command(
+      sub2: cli.command(
         { description: "?" },
-        operation(
+        cli.operation(
           {
             options: {},
             positionals: [
-              positionalRequired({ type: typeNumber() }),
-              positionalOptional({ type: typeString(), default: () => "42" }),
-              positionalVariadics({ type: typeString() }),
+              cli.positionalRequired({ type: cli.typeNumber() }),
+              cli.positionalOptional({
+                type: cli.typeString(),
+                default: () => "42",
+              }),
+              cli.positionalVariadics({ type: cli.typeString() }),
             ],
           },
           async function (context, inputs) {
@@ -199,9 +186,9 @@ it("run", async function () {
 async function executeInterpreted<Context, Result>(
   args: Array<string>,
   context: Context,
-  command: Command<Context, Result>,
+  command: cli.Command<Context, Result>,
 ) {
-  const readerArgs = new ReaderArgs(args);
+  const readerArgs = new cli.ReaderArgs(args);
   const commandDecoder = command.consumeAndMakeDecoder(readerArgs);
   const commandInterpreter = commandDecoder.decodeAndMakeInterpreter();
   return await commandInterpreter.executeWithContext(context);

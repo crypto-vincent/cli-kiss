@@ -1,12 +1,5 @@
 import { expect, it } from "@jest/globals";
-import {
-  command,
-  operation,
-  runAndExit,
-  RunColorMode,
-  TypoSupport,
-  usageToStyledLines,
-} from "../src";
+import * as cli from "../src";
 
 const cliName = "my-cli";
 const usageBase = {
@@ -16,26 +9,33 @@ const usageBase = {
   options: [],
   positionals: [],
 };
-const usageNone = usageToStyledLines({
-  cliName,
-  usage: usageBase,
-  typoSupport: TypoSupport.none(),
-}).join("\n");
-const usageMock = usageToStyledLines({
-  cliName,
-  usage: usageBase,
-  typoSupport: TypoSupport.mock(),
-}).join("\n");
-const usageTty = usageToStyledLines({
-  cliName,
-  usage: usageBase,
-  typoSupport: TypoSupport.tty(),
-}).join("\n");
+const usageNone = cli
+  .usageToStyledLines({
+    cliName,
+    usage: usageBase,
+    typoSupport: cli.TypoSupport.none(),
+  })
+  .join("\n");
+const usageMock = cli
+  .usageToStyledLines({
+    cliName,
+    usage: usageBase,
+    typoSupport: cli.TypoSupport.mock(),
+  })
+  .join("\n");
+const usageTty = cli
+  .usageToStyledLines({
+    cliName,
+    usage: usageBase,
+    typoSupport: cli.TypoSupport.tty(),
+  })
+  .join("\n");
 
 const unknownOptionNone =
   'Error: Unknown option: "--color". Did you mean: --help, --version ?';
 const unknownOptionMock =
-  '{{Error:}@darkRed}+ Unknown option: {{"--color"}@darkYellow}+. Did you mean: {{--help}@darkCyan}+, {{--version}@darkCyan}+ ?';
+  '{{Error:}@darkRed}+ Unknown option: {{"--color"}@darkYellow}+. Did ' +
+  "you mean: {{--help}@darkCyan}+, {{--version}@darkCyan}+ ?";
 
 it("run", async function () {
   await withEnv("FORCE_COLOR", "", async () => {
@@ -79,7 +79,7 @@ it("run", async function () {
 });
 
 async function testAllFlagsFailures(
-  colorSetup: "flag" | RunColorMode,
+  colorSetup: "flag" | cli.RunColorMode,
   usageErr: string,
   message: string,
 ) {
@@ -102,7 +102,7 @@ async function testAllHelpsSuccesses(usageFromEnv: string) {
 }
 
 async function testCase(
-  colorSetup: "flag" | RunColorMode,
+  colorSetup: "flag" | cli.RunColorMode,
   cliArgs: Array<string>,
   expectStdOut: Array<string>,
   expectStdErr: Array<string>,
@@ -117,13 +117,13 @@ async function testCase(
     null as unknown as void,
   ]);
   const onExit = makeMocked<number, never>([null as never]);
-  const cmd = command<null, void>(
+  const cmd = cli.command<null, void>(
     { description: "Description" },
-    operation({ options: {}, positionals: [] }, async function () {}),
+    cli.operation({ options: {}, positionals: [] }, async function () {}),
   );
   console.log = onLogStdOut.call;
   console.error = onLogStdErr.call;
-  await runAndExit(cliName, cliArgs, null, cmd, {
+  await cli.runAndExit(cliName, cliArgs, null, cmd, {
     buildVersion: "1.0.0",
     onExit: onExit.call,
     colorSetup,
@@ -146,9 +146,9 @@ function makeMocked<P, R>(returns: Array<R>) {
       history.push(p);
       if (history.length > returns.length) {
         throw new Error(
-          `Mocked function called more times than expected. History: ${JSON.stringify(
-            history,
-          )}, returns: ${JSON.stringify(returns)}`,
+          "Mocked function called more times than expected. " +
+            `History: ${JSON.stringify(history)}, ` +
+            `returns: ${JSON.stringify(returns)}`,
         );
       }
       return returns[history.length - 1]!;

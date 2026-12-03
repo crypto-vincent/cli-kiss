@@ -27,7 +27,7 @@ export type Option<Value> = {
    */
   generateUsage(): UsageOption;
   /**
-   * Registers the option on `readerOptions` and returns an {@link OptionDecoder}.
+   * Registers on `readerOptions` and returns an {@link OptionDecoder}.
    */
   registerAndMakeDecoder(readerOptions: ReaderOptions): OptionDecoder<Value>;
 };
@@ -66,7 +66,9 @@ export type OptionDecoder<Value> = {
  *
  * @example
  * ```ts
- * const verboseFlag = optionFlag({
+ * import * as cli from "cli-kiss";
+ *
+ * const verboseFlag = cli.optionFlag({
  *   long: "verbose",
  *   short: "v",
  *   description: "Enable verbose output",
@@ -126,8 +128,8 @@ export function optionFlag(definition: {
  * - absent → `fallbackValueIfAbsent()`
  * - `--long value` → decoded with `type.decoder("value")`
  * - more than once → throws
- * - if `impliedValueIfNotInlined` is not provided, then: `--long` / `-s` without a value → throws
- * - if `impliedValueIfNotInlined` is provided, then: `--long` / `-s` without an inline value → `impliedValueIfNotInlined()`
+ * - Without the callback, a bare `--long` or `-s` throws.
+ * - With `impliedValueIfNotInlined`, a bare option uses the callback result.
  *
  * @typeParam Value - Type produced by the decoder.
  *
@@ -137,16 +139,20 @@ export function optionFlag(definition: {
  * @param definition.hint - Short note shown in parentheses.
  * @param definition.aliases - Additional names.
  * @param definition.type - Decoder for the raw string value.
- * @param definition.fallbackValueIfAbsent - Default value when the option is not specified at all.
- * @param definition.impliedValueIfNotInlined - Default value when the option is specified without an inline value (e.g. `--option` or `-o`).
+ * @param definition.fallbackValueIfAbsent - Default value when the option is
+ *   not specified at all.
+ * @param definition.impliedValueIfNotInlined - Default value when the option is
+ *   specified without an inline value (e.g. `--option` or `-o`).
  * @returns An {@link Option}`<Value>`.
  *
  * @example
  * ```ts
- * const outputOption = optionSingleValue({
+ * import * as cli from "cli-kiss";
+ *
+ * const outputOption = cli.optionSingleValue({
  *   long: "output",
  *   short: "o",
- *   type: typePath(),
+ *   type: cli.typePath(),
  *   description: "Output directory",
  *   fallbackValueIfAbsent: () => "dist",
  * });
@@ -166,9 +172,10 @@ export function optionSingleValue<Value>(definition: {
   const label = definition.impliedValueIfNotInlined
     ? undefined
     : `<${type.content}>`;
+  // TODO - handle implied value and default better in usage and errors
   const annotation = definition.impliedValueIfNotInlined
     ? `[=${type.content}]`
-    : undefined; // TODO - handle implied value and default better in usage and errors
+    : undefined;
   return {
     generateUsage() {
       return { short, long, label, annotation, description, hint };
@@ -239,7 +246,8 @@ export function optionSingleValue<Value>(definition: {
 }
 
 /**
- * Creates an option that collects every occurrence into an array (e.g. `--file a.ts --file b.ts`).
+ * Collects each occurrence into an array.
+ * For example, `--file a.ts --file b.ts` collects both file names.
  *
  * Syntax: `--long value`, `--long=value`, `-s value`, `-s=value`, `-svalue`.
  * Parsing logic:
@@ -258,11 +266,12 @@ export function optionSingleValue<Value>(definition: {
  *
  * @example
  * ```ts
- * const filesOption = optionRepeatable({
+ * import * as cli from "cli-kiss";
+ *
+ * const filesOption = cli.optionRepeatable({
  *   long: "file",
  *   short: "f",
- *   type: typeString,
- *   label: "PATH",
+ *   type: cli.typeString("PATH"),
  *   description: "Input file (may be repeated)",
  * });
  * ```

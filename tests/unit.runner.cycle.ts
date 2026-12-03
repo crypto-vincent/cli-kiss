@@ -1,20 +1,5 @@
 import { expect, it } from "@jest/globals";
-import {
-  command,
-  commandWithSubcommands,
-  operation,
-  optionFlag,
-  optionRepeatable,
-  optionSingleValue,
-  positionalOptional,
-  positionalRequired,
-  positionalVariadics,
-  runAndExit,
-  typeChoice,
-  typeMapped,
-  typeString,
-  typeUrl,
-} from "../src";
+import * as cli from "../src";
 
 it("run", async function () {
   const rootUsage = [
@@ -81,7 +66,8 @@ it("run", async function () {
   await testCase(["--version", "--help"], [rootUsage], [], 0);
   await testCase(["--help", "--version"], [rootUsage], [], 0);
 
-  // Help still works after failed parsing (should show usage for the right command)
+  // Help still works after failed parsing (should show usage for the right
+  // command)
   await testCase(["--invalid", "--help"], [rootUsage], [], 0);
   await testCase(["invalid", "--help"], [rootUsage], [], 0);
   await testCase(["req1", "sub", "--invalid", "--help"], [subUsage], [], 0);
@@ -107,7 +93,8 @@ it("run", async function () {
     [],
     [
       rootUsage,
-      'Error: Unknown option: "--invalid1". Did you mean: --single-value, --help, --version, ... ?',
+      'Error: Unknown option: "--invalid1". Did you mean: ' +
+        "--single-value, --help, --version, ... ?",
     ],
     1,
   );
@@ -127,7 +114,8 @@ it("run", async function () {
     [],
     [
       rootUsage,
-      "Error: Missing argument: <req1>: Required1 positional description (Hint for req1)",
+      "Error: Missing argument: <req1>: Required1 positional description " +
+        "(Hint for req1)",
     ],
     1,
   );
@@ -153,7 +141,8 @@ it("run", async function () {
     [],
     [
       rootUsage,
-      'Error: Unknown option: "--url". Did you mean: --help, -r, --version, ... ?',
+      'Error: Unknown option: "--url". Did you mean: --help, -r, ' +
+        "--version, ... ?",
     ],
     1,
   );
@@ -162,7 +151,8 @@ it("run", async function () {
     [],
     [
       rootUsage,
-      'Error: Unknown option: "--url". Did you mean: --help, -r, --version, ... ?',
+      'Error: Unknown option: "--url". Did you mean: --help, -r, ' +
+        "--version, ... ?",
     ],
     1,
   );
@@ -220,7 +210,8 @@ it("run", async function () {
     [],
     [
       rootUsage,
-      'Error: Unknown option: "--invalid". Did you mean: --single-value, --help, --flag, ... ?',
+      'Error: Unknown option: "--invalid". Did you mean: --single-value, ' +
+        "--help, --flag, ... ?",
     ],
     1,
   );
@@ -229,7 +220,8 @@ it("run", async function () {
     [],
     [
       subUsage,
-      'Error: Unknown option: "--nope". Did you mean: --help, --flag, --repeatable, ... ?',
+      'Error: Unknown option: "--nope". Did you mean: --help, --flag, ' +
+        "--repeatable, ... ?",
     ],
     1,
   );
@@ -252,7 +244,8 @@ it("run", async function () {
     1,
   );
 
-  // Test invalid positional type value (should keep parsing best-effort even on invalid values)
+  // Test invalid positional type value (should keep parsing best-effort even on
+  // invalid values)
   await testCase(
     ["invalid"],
     [],
@@ -264,7 +257,8 @@ it("run", async function () {
     [],
     [
       subUsage,
-      'Error: <req1>: Unknown value: "invalid". Did you mean: "req1-bis", "req1" ?',
+      'Error: <req1>: Unknown value: "invalid". Did you mean: ' +
+        '"req1-bis", "req1" ?',
     ],
     1,
   );
@@ -273,7 +267,8 @@ it("run", async function () {
     [],
     [
       subUsage,
-      'Error: <req1>: Unknown value: "invalid". Did you mean: "req1-bis", "req1" ?',
+      'Error: <req1>: Unknown value: "invalid". Did you mean: ' +
+        '"req1-bis", "req1" ?',
     ],
     1,
   );
@@ -282,7 +277,8 @@ it("run", async function () {
     [],
     [
       subUsage,
-      'Error: <req2>: Unknown value: "invalid". Did you mean: "req2-bis", "req2" ?',
+      'Error: <req2>: Unknown value: "invalid". Did you mean: ' +
+        '"req2-bis", "req2" ?',
     ],
     1,
   );
@@ -291,7 +287,8 @@ it("run", async function () {
     [],
     [
       subUsage,
-      'Error: <req1>: Unknown value: "invalid". Did you mean: "req1-bis", "req1" ?',
+      'Error: <req1>: Unknown value: "invalid". Did you mean: ' +
+        '"req1-bis", "req1" ?',
     ],
     1,
   );
@@ -302,7 +299,8 @@ it("run", async function () {
     [],
     [
       subUsage,
-      'Error: --single-value: <enum(number)>: from: enum(string): Unknown value: "dodo". Did you mean: "42", "43" ?',
+      "Error: --single-value: <enum(number)>: from: enum(string): " +
+        'Unknown value: "dodo". Did you mean: "42", "43" ?',
     ],
     1,
   );
@@ -311,7 +309,8 @@ it("run", async function () {
     [],
     [
       subUsage,
-      'Error: --single-value: <enum(number)>: from: enum(string): Unknown value: "44". Did you mean: "42", "43" ?',
+      "Error: --single-value: <enum(number)>: from: enum(string): " +
+        'Unknown value: "44". Did you mean: "42", "43" ?',
     ],
     1,
   );
@@ -322,7 +321,8 @@ it("run", async function () {
     [],
     [
       rootUsage,
-      'Error: Unknown option: "--url". Did you mean: --help, -r, --version, ... ?',
+      'Error: Unknown option: "--url". Did you mean: --help, -r, ' +
+        "--version, ... ?",
     ],
     1,
   );
@@ -380,7 +380,8 @@ it("run", async function () {
     [],
     [
       subUsage,
-      'Error: <req1>: Unknown value: "1req". Did you mean: "req1", "req1-bis" ?',
+      'Error: <req1>: Unknown value: "1req". Did you mean: "req1", ' +
+        '"req1-bis" ?',
     ],
     1,
   );
@@ -410,32 +411,32 @@ async function testCase(
     null as unknown as void,
   ]);
   const onExit = makeMocked<number, never>([null as never]);
-  const cmd = commandWithSubcommands<null, void, void>(
+  const cmd = cli.commandWithSubcommands<null, void, void>(
     {
       description: "Root Description",
       hint: "Hint for root",
       details: ["Root details1", "Root details2"],
     },
-    operation(
+    cli.operation(
       {
         options: {
-          optionFlag: optionFlag({
+          optionFlag: cli.optionFlag({
             long: "flag",
             short: "ff",
             description: "Option flag description",
           }),
-          optionRepeatable: optionRepeatable({
+          optionRepeatable: cli.optionRepeatable({
             long: "repeatable",
             short: "r",
-            type: typeString(),
+            type: cli.typeString(),
             description: "Option repeatable description",
           }),
-          optionSingleValue: optionSingleValue({
+          optionSingleValue: cli.optionSingleValue({
             long: "single-value",
             short: "s",
-            type: typeMapped(
+            type: cli.typeMapped(
               "enum(number)",
-              typeChoice("enum(string)", ["42", "43"]),
+              cli.typeChoice("enum(string)", ["42", "43"]),
               (value) => Number(value),
             ),
             description: "Option single value description",
@@ -443,8 +444,8 @@ async function testCase(
           }),
         },
         positionals: [
-          positionalRequired({
-            type: typeChoice("req1", ["req1", "req1-bis"]),
+          cli.positionalRequired({
+            type: cli.typeChoice("req1", ["req1", "req1-bis"]),
             description: "Required1 positional description",
             hint: "Hint for req1",
           }),
@@ -455,34 +456,34 @@ async function testCase(
       },
     ),
     {
-      sub: command(
+      sub: cli.command(
         {
           description: "Subcommand Description",
           hint: "Hint for sub",
           details: ["Sub details1", "Sub details2"],
         },
-        operation(
+        cli.operation(
           {
             options: {
-              optionExtra: optionRepeatable({
+              optionExtra: cli.optionRepeatable({
                 long: "url",
                 short: "u",
                 description: "Option url description",
-                type: typeUrl(),
+                type: cli.typeUrl(),
               }),
             },
             positionals: [
-              positionalRequired({
-                type: typeChoice("req2", ["req2", "req2-bis"]),
+              cli.positionalRequired({
+                type: cli.typeChoice("req2", ["req2", "req2-bis"]),
                 description: "Required2 positional description",
               }),
-              positionalOptional({
-                type: typeString("optional"),
+              cli.positionalOptional({
+                type: cli.typeString("optional"),
                 description: "Optional positional description",
                 default: () => "world !",
               }),
-              positionalVariadics({
-                type: typeString("variadic"),
+              cli.positionalVariadics({
+                type: cli.typeString("variadic"),
                 description: "Variadics positional description",
               }),
             ],
@@ -496,7 +497,7 @@ async function testCase(
   );
   console.log = onLogStdOut.call;
   console.error = onLogStdErr.call;
-  await runAndExit("my-cli", args, null, cmd, {
+  await cli.runAndExit("my-cli", args, null, cmd, {
     buildVersion: "1.0.0",
     onExit: onExit.call,
     colorSetup: "never",
@@ -519,9 +520,9 @@ function makeMocked<P, R>(returns: Array<R>) {
       history.push(p);
       if (history.length > returns.length) {
         throw new Error(
-          `Mocked function called more times than expected. History: ${JSON.stringify(
-            history,
-          )}, returns: ${JSON.stringify(returns)}`,
+          "Mocked function called more times than expected. " +
+            `History: ${JSON.stringify(history)}, ` +
+            `returns: ${JSON.stringify(returns)}`,
         );
       }
       return returns[history.length - 1]!;

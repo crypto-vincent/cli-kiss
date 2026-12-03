@@ -12,7 +12,8 @@ import {
 import { UsageCommand } from "./Usage";
 
 /**
- * A CLI command. Created with {@link command}, {@link commandWithSubcommands}, or {@link commandChained}.
+ * A CLI command. Created with {@link command}, {@link commandWithSubcommands},
+ * or {@link commandChained}.
  *
  * @typeParam Context - Injected at execution; forwarded to handlers.
  * @typeParam Result - Produced on execution; typically `void`.
@@ -23,7 +24,7 @@ export type Command<Context, Result = void> = {
    */
   getInformation(): CommandInformation;
   /**
-   * Registers options/positionals on `readerArgs`; returns a {@link CommandDecoder}.
+   * Registers inputs on `readerArgs` and returns a {@link CommandDecoder}.
    */
   consumeAndMakeDecoder(
     readerArgs: ReaderArgs,
@@ -115,10 +116,16 @@ export type CommandInformation = {
  *
  * @example
  * ```ts
- * const greet = command(
+ * import * as cli from "cli-kiss";
+ *
+ * const greet = cli.command(
  *   { description: "Greet a user" },
- *   operation(
- *     { positionals: [positionalRequired({ type: type("name") })] },
+ *   cli.operation(
+ *     {
+ *       positionals: [
+ *         cli.positionalRequired({ type: cli.typeString("name") }),
+ *       ],
+ *     },
  *     async (_ctx, { positionals: [name] }) => console.log(`Hello, ${name}!`),
  *   ),
  * );
@@ -182,12 +189,14 @@ export function command<Context, Result = void>(
  *
  * @example
  * ```ts
- * const rootCmd = commandWithSubcommands(
+ * import * as cli from "cli-kiss";
+ *
+ * const rootCmd = cli.commandWithSubcommands(
  *   { description: "My CLI" },
- *   operation({ options: {}, positionals: [] }, async (ctx) => ctx),
+ *   cli.operation({ options: {}, positionals: [] }, async (ctx) => ctx),
  *   {
- *     deploy: command({ description: "Deploy" }, deployOperation),
- *     rollback: command({ description: "Rollback" }, rollbackOperation),
+ *     deploy: cli.command({ description: "Deploy" }, deployOperation),
+ *     rollback: cli.command({ description: "Rollback" }, rollbackOperation),
  *   },
  * );
  * ```

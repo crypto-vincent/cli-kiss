@@ -1,8 +1,8 @@
 import { expect, it } from "@jest/globals";
-import { ReaderArgs, ReaderOptionNextGuard } from "../src";
+import * as cli from "../src";
 
 it("run", async function () {
-  const stream = new ReaderArgs([
+  const stream = new cli.ReaderArgs([
     "positional-0",
     "-aasof-normal",
     "-bbsof-positive=true",
@@ -123,6 +123,6 @@ it("run", async function () {
   expect(kGg()).toStrictEqual([{ inlined: null, separated: [] }]);
 });
 
-const optionFlagNextGuard: ReaderOptionNextGuard = () => false;
-const optionValuedNextGuard: ReaderOptionNextGuard = (value) =>
+const optionFlagNextGuard: cli.ReaderOptionNextGuard = () => false;
+const optionValuedNextGuard: cli.ReaderOptionNextGuard = (value) =>
   value.inlined === null && value.separated.length === 0;

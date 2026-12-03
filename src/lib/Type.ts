@@ -49,8 +49,10 @@ export type Type<Value> = {
  * @param name - Name shown in help and errors (e.g. `"my-value"`).
  * @example
  * ```ts
- * typeString("greeting").decoder("hello") // → "hello"
- * typeString("greeting").decoder("")      // → ""
+ * import * as cli from "cli-kiss";
+ *
+ * cli.typeString("greeting").decoder("hello"); // → "hello"
+ * cli.typeString("greeting").decoder(""); // → ""
  * ```
  */
 export function typeString(name?: string): Type<string> {
@@ -66,13 +68,15 @@ export function typeString(name?: string): Type<string> {
  *
  * @example
  * ```ts
- * typeBoolean("flag").decoder("true")  // → true
- * typeBoolean("flag").decoder("yes")   // → true
- * typeBoolean("flag").decoder("Y")     // → true
- * typeBoolean("flag").decoder("FALSE") // → false
- * typeBoolean("flag").decoder("NO")    // → false
- * typeBoolean("flag").decoder("n")     // → false
- * typeBoolean("flag").decoder("maybe") // throws
+ * import * as cli from "cli-kiss";
+ *
+ * cli.typeBoolean("flag").decoder("true"); // → true
+ * cli.typeBoolean("flag").decoder("yes"); // → true
+ * cli.typeBoolean("flag").decoder("Y"); // → true
+ * cli.typeBoolean("flag").decoder("FALSE"); // → false
+ * cli.typeBoolean("flag").decoder("NO"); // → false
+ * cli.typeBoolean("flag").decoder("n"); // → false
+ * cli.typeBoolean("flag").decoder("maybe"); // throws
  * ```
  */
 export function typeBoolean(name?: string): Type<boolean> {
@@ -96,9 +100,11 @@ export function typeBoolean(name?: string): Type<boolean> {
  *
  * @example
  * ```ts
- * typeNumber("my-number").decoder("3.14")  // → 3.14
- * typeNumber("my-number").decoder("-1")    // → -1
- * typeNumber("my-number").decoder("hello") // throws
+ * import * as cli from "cli-kiss";
+ *
+ * cli.typeNumber("my-number").decoder("3.14"); // → 3.14
+ * cli.typeNumber("my-number").decoder("-1"); // → -1
+ * cli.typeNumber("my-number").decoder("hello"); // throws
  * ```
  */
 export function typeNumber(name?: string): Type<number> {
@@ -124,9 +130,11 @@ export function typeNumber(name?: string): Type<number> {
  *
  * @example
  * ```ts
- * typeInteger("my-integer").decoder("42")   // → 42n
- * typeInteger("my-integer").decoder("3.14") // throws
- * typeInteger("my-integer").decoder("abc")  // throws
+ * import * as cli from "cli-kiss";
+ *
+ * cli.typeInteger("my-integer").decoder("42"); // → 42n
+ * cli.typeInteger("my-integer").decoder("3.14"); // throws
+ * cli.typeInteger("my-integer").decoder("abc"); // throws
  * ```
  */
 export function typeInteger(name?: string): Type<bigint> {
@@ -148,9 +156,12 @@ export function typeInteger(name?: string): Type<bigint> {
  *
  * @example
  * ```ts
- * typeDatetime("start").decoder("2024-01-15") // → Date object for 2024-01-15
- * typeDatetime("start").decoder("2024-01-15T13:45:30Z") // → Date object for 2024-01-15 13:45:30 UTC
- * typeDatetime("start").decoder("not a date") // throws
+ * import * as cli from "cli-kiss";
+ *
+ * cli.typeDatetime("start").decoder("2024-01-15"); // → Date
+ * // → Date for January 15, 2024 at 13:45:30 UTC
+ * cli.typeDatetime("start").decoder("2024-01-15T13:45:30Z");
+ * cli.typeDatetime("start").decoder("not a date"); // throws
  * ```
  */
 export function typeDatetime(name?: string): Type<Date> {
@@ -176,8 +187,10 @@ export function typeDatetime(name?: string): Type<Date> {
  *
  * @example
  * ```ts
- * typeUrl("my-url").decoder("https://example.com") // → URL { href: "https://example.com/", ... }
- * typeUrl("my-url").decoder("not-a-url")           // throws
+ * import * as cli from "cli-kiss";
+ *
+ * cli.typeUrl("my-url").decoder("https://example.com"); // → URL object
+ * cli.typeUrl("my-url").decoder("not-a-url"); // throws
  * ```
  */
 export function typeUrl(name?: string): Type<URL> {
@@ -201,9 +214,14 @@ export function typeUrl(name?: string): Type<URL> {
  *
  * @example
  * ```ts
- * const typeInputFile = typePath("input-file", { checkSyncExistAs: "file" });
- * typeInputFile.decoder("data.txt"); // → "data.txt" if it exists and is a file, otherwise throws
- * typeInputFile.decoder("somedir");  // throws if "somedir" exists and is a directory
+ * import * as cli from "cli-kiss";
+ *
+ * const typeInputFile = cli.typePath("input-file", {
+ *   checkSyncExistAs: "file",
+ * });
+ * // Returns the path if it exists and is a file. Throws otherwise.
+ * typeInputFile.decoder("data.txt");
+ * typeInputFile.decoder("somedir"); // throws for a directory
  * ```
  */
 export function typePath(
@@ -270,9 +288,11 @@ export function typePath(
  *
  * @example
  * ```ts
- * const typeEnv = typeChoice("environment", ["dev", "staging", "prod"]);
- * typeEnv.decoder("prod")    // → "prod"
- * typeEnv.decoder("unknown") // throws
+ * import * as cli from "cli-kiss";
+ *
+ * const typeEnv = cli.typeChoice("environment", ["dev", "staging", "prod"]);
+ * typeEnv.decoder("prod"); // → "prod"
+ * typeEnv.decoder("unknown"); // throws
  * ```
  */
 export function typeChoice<const Value extends string>(
@@ -322,18 +342,21 @@ export function typeChoice<const Value extends string>(
  *
  * @param name - Name shown in help and errors (e.g. `"my-value"`).
  * @param before - Base type to decode the raw string.
- * @param mapper - Transforms `before`'s output to the final value; errors are wrapped with context.
+ * @param mapper - Transforms `before`'s output to the final value; errors are
+ *   wrapped with context.
  * @returns A {@link Type}`<After>`.
  *
  * @example
  * ```ts
- * const typePort = typeMapped("port", typeNumber(), (n) => {
+ * import * as cli from "cli-kiss";
+ *
+ * const typePort = cli.typeMapped("port", cli.typeNumber(), (n) => {
  *   if (n < 1 || n > 65535) {
  *     throw new Error("Out of range");
  *   }
  *   return n;
  * });
- * typePort.decoder("8080");  // → 8080
+ * typePort.decoder("8080"); // → 8080
  * typePort.decoder("70000"); // throws
  * ```
  */
@@ -387,9 +410,11 @@ export function typeRenamed<Value>(
 
 /**
  * Splits a delimited string into a typed tuple.
- * Each part is decoded by the corresponding element type; wrong count or decode failure throws.
+ * Each element type decodes its corresponding part.
+ * A wrong element count or a decode failure throws.
  *
- * @typeParam Elements - Tuple of decoded value types (inferred from `elementTypes`).
+ * @typeParam Elements - Tuple of decoded value types (inferred from
+ *   `elementTypes`).
  *
  * @param elementTypes - One {@link Type} per tuple element, in order.
  * @param separator - Delimiter (default `","`).
@@ -397,11 +422,13 @@ export function typeRenamed<Value>(
  *
  * @example
  * ```ts
- * const typePoint = typeTuple([typeNumber("x"), typeNumber("y")]);
- * typePoint.decoder("3.14,2.71") // → [3.14, 2.71]
- * typePoint.decoder("1")         // throws
- * typePoint.decoder("1,2,3")     // throws
- * typePoint.decoder("x,2")       // throws
+ * import * as cli from "cli-kiss";
+ *
+ * const typePoint = cli.typeTuple([cli.typeNumber("x"), cli.typeNumber("y")]);
+ * typePoint.decoder("3.14,2.71"); // → [3.14, 2.71]
+ * typePoint.decoder("1"); // throws
+ * typePoint.decoder("1,2,3"); // throws
+ * typePoint.decoder("x,2"); // throws
  * ```
  */
 export function typeTuple<const Elements extends Array<any>>(
@@ -442,7 +469,8 @@ export function typeTuple<const Elements extends Array<any>>(
 /**
  * Splits a delimited string into a typed array.
  * Each part is decoded by `elementType`; failed decodes throws.
- * Note: splitting an empty string yields one empty element — prefer {@link optionRepeatable} for a zero-default.
+ * Note: splitting an empty string yields one empty element — use
+ * {@link optionRepeatable} for an empty array by default.
  *
  * @typeParam Value - Element type produced by `elementType.decoder`.
  *
@@ -452,13 +480,15 @@ export function typeTuple<const Elements extends Array<any>>(
  *
  * @example
  * ```ts
- * const typeNumbers = typeList(typeNumber("v"));
- * typeNumbers.decoder("1,2,3")  // → [1, 2, 3]
- * typeNumbers.decoder("1,x,3")  // throws
- * const typePaths = typeList(typePath(), ":");
- * typePaths.decoder("/bin:/usr") // → ["/bin", "/usr"]
- * typePaths.decoder("/usr/bin")  // → ["/usr/bin"]
- * typePaths.decoder("")          // → throws
+ * import * as cli from "cli-kiss";
+ *
+ * const typeNumbers = cli.typeList(cli.typeNumber("v"));
+ * typeNumbers.decoder("1,2,3"); // → [1, 2, 3]
+ * typeNumbers.decoder("1,x,3"); // throws
+ * const typePaths = cli.typeList(cli.typePath(), ":");
+ * typePaths.decoder("/bin:/usr"); // → ["/bin", "/usr"]
+ * typePaths.decoder("/usr/bin"); // → ["/usr/bin"]
+ * typePaths.decoder(""); // → throws
  * ```
  */
 export function typeList<Value>(

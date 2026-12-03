@@ -5,27 +5,30 @@
 `runAndExit` parses arguments, runs the matched command, and exits.
 
 ```ts
-await runAndExit(cliName, cliArgs, context, command, options?);
+import * as cli from "cli-kiss";
+
+await cli.runAndExit(cliName, cliArgs, context, command, options);
 ```
 
-| Parameter | Type                     | Description                                       |
-| --------- | ------------------------ | ------------------------------------------------- |
-| `cliName` | `string`                 | Program name used in help and `--version` output  |
-| `cliArgs` | `ReadonlyArray<string>`  | Raw arguments — typically `process.argv.slice(2)` |
-| `context` | `Context`                | Value forwarded to every command handler          |
-| `command` | `Command<Context, void>` | The root command                                  |
-| `options` | `object?`                | See below                                         |
+- `cliName` — `string` — Program name used in help and `--version` output
+- `cliArgs` — `ReadonlyArray<string>` — Raw arguments. Typically
+  `process.argv.slice(2)`.
+- `context` — `Context` — Value forwarded to every command handler
+- `command` — `Command<Context, void>` — The root command
+- `options` — `object?` — See below
 
 ### Options
 
-| Option         | Type                                | Default        | Description                                                                                 |
-| -------------- | ----------------------------------- | -------------- | ------------------------------------------------------------------------------------------- |
-| `buildVersion` | `string?`                           | —              | Enables `--version` flag; prints `<cliName> <buildVersion>`                                 |
-| `usageOnHelp`  | `boolean?`                          | `true`         | Enables `--help` flag                                                                       |
-| `usageOnError` | `boolean?`                          | `true`         | Prints usage to stderr when parsing fails                                                   |
-| `colorSetup`   | `flag` / `env` / `always` / `never` | `"flag"`       | Color mode: `"flag"` adds a `--color` option; `"env"` reads env vars; others force the mode |
-| `onError`      | `(error: unknown) => void`          | —              | Custom handler for parse and execution errors                                               |
-| `onExit`       | `(code: number) => never`           | `process.exit` | Override for testing                                                                        |
+- `buildVersion` — `string?` — Enables `--version` flag; prints
+  `<cliName> <buildVersion>`
+- `usageOnHelp` — `boolean?` (default `true`) — Enables `--help` flag
+- `usageOnError` — `boolean?` (default `true`) — Prints usage on parse errors
+- `colorSetup` — `flag` / `env` / `always` / `never` (default `"flag"`). Use
+  `"flag"` to add `--color` or `"env"` to read environment variables. Use
+  `"always"` or `"never"` to force the mode.
+- `onError` — `(error: unknown) => void` — Handles parse and runtime errors
+- `onExit` — `(code: number) => never` (defaults to `process.exit`). Override it
+  in tests.
 
 ### Exit codes
 
@@ -37,18 +40,23 @@ await runAndExit(cliName, cliArgs, context, command, options?);
 ## Full example
 
 ```ts
+import * as cli from "cli-kiss";
+
 type Ctx = { db: string };
 
-const deployCmd = command(
+const deployCmd = cli.command(
   { description: "Deploy to production" },
-  operation(
+  cli.operation(
     {
       options: {
-        dryRun: optionFlag({ long: "dry-run", description: "Simulate only" }),
+        dryRun: cli.optionFlag({
+          long: "dry-run",
+          description: "Simulate only",
+        }),
       },
       positionals: [],
     },
-    async ({ db }, { options: { dryRun } }) => {
+    async ({ db }: Ctx, { options: { dryRun } }) => {
       if (dryRun) {
         console.log(`[dry-run] would deploy with DB: ${db}`);
       } else {
@@ -58,14 +66,14 @@ const deployCmd = command(
   ),
 );
 
-const rootCmd = commandWithSubcommands(
+const rootCmd = cli.commandWithSubcommands(
   { description: "My deployment CLI" },
-  operation(
+  cli.operation(
     {
       options: {
-        dbUrl: optionSingleValue({
+        dbUrl: cli.optionSingleValue({
           long: "db",
-          type: typeUrl(),
+          type: cli.typeUrl(),
           description: "Database URL",
           fallbackValueIfAbsent: () => new URL("postgres://localhost/mydb"),
         }),
@@ -79,7 +87,7 @@ const rootCmd = commandWithSubcommands(
   { deploy: deployCmd },
 );
 
-await runAndExit("my-cli", process.argv.slice(2), undefined, rootCmd, {
+await cli.runAndExit("my-cli", process.argv.slice(2), undefined, rootCmd, {
   buildVersion: "2.0.0",
 });
 ```
@@ -119,11 +127,11 @@ option). Override:
 
 ```ts
 // Read from env vars (FORCE_COLOR, NO_COLOR), same as `--color=auto`
-await runAndExit("my-cli", args, ctx, cmd, { colorSetup: "env" });
+await cli.runAndExit("my-cli", args, ctx, cmd, { colorSetup: "env" });
 // Force colors on
-await runAndExit("my-cli", args, ctx, cmd, { colorSetup: "always" });
+await cli.runAndExit("my-cli", args, ctx, cmd, { colorSetup: "always" });
 // Force colors off (useful in CI)
-await runAndExit("my-cli", args, ctx, cmd, { colorSetup: "never" });
+await cli.runAndExit("my-cli", args, ctx, cmd, { colorSetup: "never" });
 ```
 
 ## Testing your CLI
@@ -132,7 +140,7 @@ Override `onExit` to prevent process exit during tests:
 
 ```ts
 const exitCodes: number[] = [];
-await runAndExit("my-cli", ["--help"], undefined, myCommand, {
+await cli.runAndExit("my-cli", ["--help"], undefined, myCommand, {
   colorSetup: "never",
   onExit: (code) => {
     exitCodes.push(code);

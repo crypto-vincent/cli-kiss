@@ -11,7 +11,8 @@ import { usageToStyledLines } from "./Usage";
 export type RunColorMode = "env" | "always" | "never" | "mock";
 
 /**
- * Main entry point: parses CLI arguments, executes the matched command, and exits.
+ * Main entry point: parses CLI arguments, executes the matched command, and
+ * exits.
  * Handles `--help`, `--version`, usage-on-error, and exit codes.
  *
  * Exit codes:
@@ -24,10 +25,13 @@ export type RunColorMode = "env" | "always" | "never" | "mock";
  * @param cliArgs - Raw arguments, typically `process.argv.slice(2)`.
  * @param context - Forwarded to the handler.
  * @param command - Root {@link Command}.
- * @param options.colorSetup - Configures color support; enables `--color` flag if set to `"flag"`.
+ * @param options.colorSetup - Configures color support; enables `--color` flag
+ *   if set to `"flag"`.
  * @param options.usageOnHelp - Enables `--help` flag (default `true`).
- * @param options.usageOnError - Prints usage to stderr on parse error (default `true`).
- * @param options.buildVersion - Enables `--version`; prints `<cliName> <buildVersion>`.
+ * @param options.usageOnError - Prints usage to stderr on parse errors.
+ *   Defaults to `true`.
+ * @param options.buildVersion - Enables `--version`.
+ *   Prints `<cliName> <buildVersion>`.
  * @param options.onError - Custom handler for errors.
  * @param options.onExit - Overrides `process.exit`; useful for testing.
  *
@@ -35,21 +39,32 @@ export type RunColorMode = "env" | "always" | "never" | "mock";
  *
  * @example
  * ```ts
- * import { runAndExit, command, operation, positionalRequired, type } from "cli-kiss";
+ * import * as cli from "cli-kiss";
  *
- * const greetCommand = command(
+ * const greetCommand = cli.command(
  *   { description: "Greet someone" },
- *   operation(
- *     { options: {}, positionals: [positionalRequired({ type: type("name") })] },
+ *   cli.operation(
+ *     {
+ *       options: {},
+ *       positionals: [
+ *         cli.positionalRequired({ type: cli.typeString("name") }),
+ *       ],
+ *     },
  *     async function (_ctx, { positionals: [name] }) {
  *       console.log(`Hello, ${name}!`);
  *     },
  *   ),
  * );
  *
- * await runAndExit("greet", process.argv.slice(2), undefined, greetCommand, {
- *   buildVersion: "1.0.0",
- * });
+ * await cli.runAndExit(
+ *   "greet",
+ *   process.argv.slice(2),
+ *   undefined,
+ *   greetCommand,
+ *   {
+ *     buildVersion: "1.0.0",
+ *   },
+ * );
  * ```
  */
 export async function runAndExit<Context>(

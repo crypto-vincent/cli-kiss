@@ -14,25 +14,21 @@ Example minimal "greet" CLI with:
 - optional `--loud` boolean flag
 
 ```ts
-import {
-  command,
-  operation,
-  optionFlag,
-  positionalRequired,
-  runAndExit,
-  typeString,
-} from "cli-kiss";
+import * as cli from "cli-kiss";
 
-const greetCommand = command(
+const greetCommand = cli.command(
   { description: "Greet someone" },
-  operation(
+  cli.operation(
     {
       options: {
-        loud: optionFlag({ long: "loud", description: "Print in uppercase" }),
+        loud: cli.optionFlag({
+          long: "loud",
+          description: "Print in uppercase",
+        }),
       },
       positionals: [
-        positionalRequired({
-          type: typeString("name"),
+        cli.positionalRequired({
+          type: cli.typeString("name"),
           description: "The name of the person to greet",
         }),
       ],
@@ -44,7 +40,7 @@ const greetCommand = command(
   ),
 );
 
-await runAndExit("greet", process.argv.slice(2), {}, greetCommand, {
+await cli.runAndExit("greet", process.argv.slice(2), {}, greetCommand, {
   buildVersion: "1.0.0",
 });
 ```

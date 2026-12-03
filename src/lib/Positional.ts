@@ -10,7 +10,8 @@ import {
 import { UsagePositional } from "./Usage";
 
 /**
- * A positional argument. Created with {@link positionalRequired}, {@link positionalOptional},
+ * A positional argument.
+ * Create one with {@link positionalRequired}, {@link positionalOptional},
  * or {@link positionalVariadics}.
  *
  * @typeParam Value - Decoded value type.
@@ -61,8 +62,10 @@ export type PositionalDecoder<Value> = {
  *
  * @example
  * ```ts
- * const namePositional = positionalRequired({
- *   type: type("name"),
+ * import * as cli from "cli-kiss";
+ *
+ * const namePositional = cli.positionalRequired({
+ *   type: cli.typeString("name"),
  *   description: "The name to greet",
  * });
  * ```
@@ -123,10 +126,12 @@ export function positionalRequired<Value>(definition: {
  *
  * @example
  * ```ts
- * const greeteePositional = positionalOptional({
- *   type: type("name"),
+ * import * as cli from "cli-kiss";
+ *
+ * const greeteePositional = cli.positionalOptional({
+ *   type: cli.typeString("name"),
  *   description: "Name to greet",
- *   hint: "Defaults to \"world\"",
+ *   hint: 'Defaults to "world"',
  *   default: () => "world",
  * });
  * ```
@@ -167,7 +172,8 @@ export function positionalOptional<Value>(definition: {
 }
 
 /**
- * Creates a variadic positional that collects zero or more remaining tokens into an array.
+ * Creates a variadic positional that collects zero or more remaining tokens
+ * into an array.
  * Optionally stops at `endDelimiter` (consumed, not included).
  *
  * Syntax: `[type]...`, e.g. `[NAME]...`.
@@ -178,7 +184,8 @@ export function positionalOptional<Value>(definition: {
  *
  * @typeParam Value - Type produced by the decoder for each token.
  *
- * @param definition.endDelimiter - Sentinel token that stops collection (consumed, not included).
+ * @param definition.endDelimiter - Sentinel token that stops collection
+ *   (consumed, not included).
  * @param definition.description - Help text.
  * @param definition.hint - Short note shown in parentheses.
  * @param definition.type - Decoder applied to each token.
@@ -186,8 +193,10 @@ export function positionalOptional<Value>(definition: {
  *
  * @example
  * ```ts
- * const filesPositional = positionalVariadics({
- *   type: typePath(),
+ * import * as cli from "cli-kiss";
+ *
+ * const filesPositional = cli.positionalVariadics({
+ *   type: cli.typePath(),
  *   description: "Files to process",
  * });
  * ```

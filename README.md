@@ -19,25 +19,21 @@ npm install cli-kiss
 ## Example
 
 ```ts
-import {
-  command,
-  operation,
-  optionFlag,
-  positionalRequired,
-  runAndExit,
-  typeString,
-} from "cli-kiss";
+import * as cli from "cli-kiss";
 
-const greet = command(
+const greet = cli.command(
   { description: "Greet someone" },
-  operation(
+  cli.operation(
     {
       options: {
-        loud: optionFlag({ long: "loud", description: "Print in uppercase" }),
+        loud: cli.optionFlag({
+          long: "loud",
+          description: "Print in uppercase",
+        }),
       },
       positionals: [
-        positionalRequired({
-          type: typeString("name"),
+        cli.positionalRequired({
+          type: cli.typeString("name"),
           description: "The name of the person to greet",
         }),
       ],
@@ -49,7 +45,7 @@ const greet = command(
   ),
 );
 
-await runAndExit("greet", process.argv.slice(2), {}, greet, {
+await cli.runAndExit("greet", process.argv.slice(2), {}, greet, {
   buildVersion: "1.0.0",
 });
 ```

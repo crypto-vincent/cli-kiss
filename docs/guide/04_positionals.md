@@ -8,8 +8,10 @@ array of [`operation`](/guide/02_commands).
 Fails if missing.
 
 ```ts
-const name = positionalRequired({
-  type: typeString("person"),
+import * as cli from "cli-kiss";
+
+const name = cli.positionalRequired({
+  type: cli.typeString("person"),
   description: "The name of the person to greet",
 });
 // Usage:
@@ -28,8 +30,8 @@ const name = positionalRequired({
 Falls back to a default when absent.
 
 ```ts
-const greeting = positionalOptional({
-  type: typeString("greeting"),
+const greeting = cli.positionalOptional({
+  type: cli.typeString("greeting"),
   description: "Custom greeting",
   hint: "default to 'Hello'",
   default: () => "Hello",
@@ -39,20 +41,18 @@ const greeting = positionalOptional({
 //   my-cli Howdy  →  "Howdy"
 ```
 
-| Parameter     | Type          | Description                                       |
-| ------------- | ------------- | ------------------------------------------------- |
-| `type`        | `Type<Value>` | Decoder for the raw string token                  |
-| `description` | `string?`     | Help text                                         |
-| `hint`        | `string?`     | Short note in parentheses                         |
-| `default`     | `() => Value` | Value when absent — **throw** to make it required |
+- `type` — `Type<Value>` — Decoder for the raw string token
+- `description` — `string?` — Help text
+- `hint` — `string?` — Short note in parentheses
+- `default` — `() => Value` — Value when absent — **throw** to make it required
 
 ## `positionalVariadics` — zero or more
 
 Consumes all remaining tokens into an array.
 
 ```ts
-const files = positionalVariadics({
-  type: typePath(),
+const files = cli.positionalVariadics({
+  type: cli.typePath(),
   description: "Files to process",
 });
 // Usage:
@@ -65,8 +65,8 @@ const files = positionalVariadics({
 Optionally stop collecting at a specific sentinel token:
 
 ```ts
-const args = positionalVariadics({
-  type: typeString("argument"),
+const args = cli.positionalVariadics({
+  type: cli.typeString("argument"),
   endDelimiter: "STOP",
   description: "Arguments (end with STOP)",
 });
@@ -86,14 +86,17 @@ const args = positionalVariadics({
 Consumed **in declaration order** — required first, variadics last.
 
 ```ts
-operation(
+cli.operation(
   {
     options: {},
     positionals: [
-      positionalRequired({ type: typeString("src") }),
-      positionalRequired({ type: typeString("dst") }),
-      positionalOptional({ type: typeString("tag"), default: () => "latest" }),
-      positionalVariadics({ type: typeString("extra") }),
+      cli.positionalRequired({ type: cli.typeString("src") }),
+      cli.positionalRequired({ type: cli.typeString("dst") }),
+      cli.positionalOptional({
+        type: cli.typeString("tag"),
+        default: () => "latest",
+      }),
+      cli.positionalVariadics({ type: cli.typeString("extra") }),
     ],
   },
   async function (_ctx, { positionals: [src, dst, tag, extras] }) {
@@ -102,5 +105,6 @@ operation(
 );
 // Usage:
 //   my-cli in out  →  src="in", dst="out", tag="latest", extras=[]
-//   my-cli in out v2 a b c  →  src="in", dst="out", tag="v2", extras=["a","b","c"]
+//   my-cli in out v2 a b c  →  src="in", dst="out", tag="v2",
+// extras=["a","b","c"]
 ```
