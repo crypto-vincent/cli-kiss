@@ -1,6 +1,6 @@
 import { Operation } from "./Operation";
 import { ReaderArgs } from "./Reader";
-import { suggestTextPushMessage } from "./Suggest";
+import { suggestHintMessage } from "./Suggest";
 import {
   TypoError,
   TypoString,
@@ -144,7 +144,9 @@ export function command<Context, Result = void>(
           throw new TypoError(errorText);
         }
         return {
-          generateUsage: () => generateUsageLeaf(information, operation),
+          generateUsage() {
+            return generateUsageLeaf(information, operation);
+          },
           decodeAndMakeInterpreter() {
             const operationInterpreter =
               operationDecoder.decodeAndMakeInterpreter();
@@ -157,7 +159,9 @@ export function command<Context, Result = void>(
         };
       } catch (error) {
         return {
-          generateUsage: () => generateUsageLeaf(information, operation),
+          generateUsage() {
+            return generateUsageLeaf(information, operation);
+          },
           decodeAndMakeInterpreter() {
             throw error;
           },
@@ -215,6 +219,9 @@ export function commandWithSubcommands<Context, Payload, Result = void>(
         const operationDecoder = operation.consumeAndMakeDecoder(readerArgs);
         const subcommandName = readerArgs.consumePositional();
         if (subcommandName === undefined) {
+          readerArgs.setPositionalCompletion((partial) =>
+            subcommandNames.filter((name) => name.startsWith(partial)),
+          );
           const errorText = new TypoText();
           errorText.push(new TypoString(`Missing argument: `));
           errorText.push(new TypoString(`<subcommand>`, typoStyleUserInput));
@@ -222,7 +229,12 @@ export function commandWithSubcommands<Context, Payload, Result = void>(
           suggestSubcommandNames(errorText, "", subcommandNames);
           throw new TypoError(errorText);
         }
-        const subcommandInput = subcommands[subcommandName];
+        const subcommandInput = Object.prototype.hasOwnProperty.call(
+          subcommands,
+          subcommandName,
+        )
+          ? subcommands[subcommandName]
+          : undefined;
         if (subcommandInput === undefined) {
           const errorText = new TypoText();
           errorText.push(new TypoString(`<subcommand>`, typoStyleUserInput));
@@ -366,7 +378,7 @@ function suggestSubcommandNames(
   input: string,
   subcommandNames: Array<string> = [],
 ) {
-  suggestTextPushMessage(
+  suggestHintMessage(
     errorText,
     input,
     subcommandNames.map((subcommandName) => ({

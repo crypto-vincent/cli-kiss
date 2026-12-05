@@ -141,3 +141,26 @@ await runAndExit("my-cli", ["--help"], undefined, myCommand, {
 });
 console.assert(exitCodes[0] === 0, "expected exit 0 for --help");
 ```
+
+## Shell completion
+
+Load completions into your current shell by running the command for your shell.
+
+```sh
+# Zsh
+source <(my-cli --completions zsh)
+
+# Bash
+source <(my-cli --completions bash)
+```
+
+Put the matching line in `~/.zshrc` or `~/.bashrc` to load completions in new
+interactive sessions. The script registers the CLI and installs a Tab hook that
+calls the shell's standard completion widget. If you use a custom Tab binding,
+load your binding after this script to give it precedence.
+
+Press Tab after a command or option prefix, or while editing an argument earlier
+in the line. For example, with a `--format` option backed by
+`typeChoice("format", ["json", "text"])`, both `--format j` and `--format=j`
+suggest `json`. To turn off shell completion, pass `{ autoComplete: false }` to
+`runAndExit`.

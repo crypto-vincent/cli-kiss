@@ -1,4 +1,4 @@
-import { suggestTextPushMessage } from "./Suggest";
+import { suggestHintMessage } from "./Suggest";
 import {
   TypoError,
   TypoString,
@@ -13,6 +13,7 @@ import {
 export type ReaderOptionLongSpec = {
   key: string;
   nextGuard: ReaderOptionNextGuard;
+  completion?: ReaderOptionCompletion;
 };
 
 /**
@@ -20,6 +21,11 @@ export type ReaderOptionLongSpec = {
  */
 export type ReaderOptionShortSpec = ReaderOptionLongSpec & {
   consumeGroupRestAsValue: boolean;
+};
+
+type ReaderOptionCompletion = {
+  candidates?: ((partial: string) => string[]) | undefined;
+  available(): boolean;
 };
 
 /**
@@ -55,6 +61,9 @@ export type ReaderOptions = {
  * Positional consumption interface. Subset of {@link ReaderArgs}.
  */
 export type ReaderPositionals = {
+  setPositionalCompletion?(
+    provider: ((partial: string) => string[]) | undefined,
+  ): void;
   /**
    * Returns the next positional token, parsing intervening options as side-effects.
    *
@@ -62,6 +71,29 @@ export type ReaderPositionals = {
    * @throws on an unrecognised option.
    */
   consumePositional(): string | undefined;
+};
+
+export type ReaderCompletionState = {
+  readonly pendingOption: ReaderOptionCompletion | null | undefined;
+  readonly positional: ((partial: string) => string[]) | null | undefined;
+  readonly optionsEnded: boolean;
+  readonly longOptions: ReadonlyMap<
+    string,
+    { readonly spec: Readonly<ReaderOptionLongSpec> }
+  >;
+  readonly shortOptions: ReadonlyMap<
+    string,
+    { readonly spec: Readonly<ReaderOptionShortSpec> }
+  >;
+  shortOptionsIn(
+    token: string,
+  ): Iterable<
+    readonly [
+      { readonly spec: Readonly<ReaderOptionShortSpec> },
+      number,
+      number | undefined,
+    ]
+  >;
 };
 
 /**
@@ -74,6 +106,56 @@ export type ReaderPositionals = {
  * Created internally by {@link runAndExit}; exposed for advanced / custom runners.
  */
 export class ReaderArgs {
+  #completion: boolean;
+  #pendingOption: ReaderOptionCompletion | null | undefined;
+  #positionalCompletion: ((partial: string) => string[]) | null | undefined;
+
+  setPositionalCompletion(
+    provider: ((partial: string) => string[]) | undefined,
+  ): void {
+    if (this.#completion && this.#positionalCompletion === undefined) {
+      this.#positionalCompletion = provider ?? null;
+    }
+  }
+
+  /** Records later options in the current scope without advancing the cursor. */
+  consumeOptionsAfterCursor(tokens: readonly string[]): void {
+    if (
+      this.#parsedDouble ||
+      this.#pendingOption !== undefined ||
+      tokens.length === 0
+    )
+      return;
+    const remaining = new ReaderArgs(tokens, true);
+    remaining.#optionLongContextByIdentifier =
+      this.#optionLongContextByIdentifier;
+    remaining.#optionShortContextByIdentifier =
+      this.#optionShortContextByIdentifier;
+    remaining.consumeRemainingPositionals();
+  }
+
+  consumeRemainingPositionals(): void {
+    while (true) {
+      try {
+        if (this.consumePositional() === undefined) return;
+      } catch {
+        // The reader has consumed the invalid token. Continue scanning.
+      }
+    }
+  }
+
+  /** Returns the parse state at the cursor after command traversal. */
+  completionState(): ReaderCompletionState {
+    return {
+      pendingOption: this.#pendingOption,
+      positional: this.#positionalCompletion,
+      optionsEnded: this.#parsedDouble,
+      longOptions: this.#optionLongContextByIdentifier,
+      shortOptions: this.#optionShortContextByIdentifier,
+      shortOptionsIn: (token) => this.#shortOptionsIn(token),
+    };
+  }
+
   #tokens: ReadonlyArray<string>;
   #parsedIndex: number;
   #parsedDouble: boolean;
@@ -83,7 +165,8 @@ export class ReaderArgs {
   /**
    * @param tokens - Raw CLI tokens (e.g. `process.argv.slice(2)`).
    */
-  constructor(tokens: ReadonlyArray<string>) {
+  constructor(tokens: ReadonlyArray<string>, completion = false) {
+    this.#completion = completion;
     this.#tokens = tokens;
     this.#parsedIndex = 0;
     this.#parsedDouble = false;
@@ -197,22 +280,17 @@ export class ReaderArgs {
       return true;
     }
     if (token.startsWith("-")) {
-      let shortIndexStart = 1;
-      let shortIndexEnd = 2;
-      while (shortIndexEnd <= token.length) {
-        const identifier = `-${token.slice(shortIndexStart, shortIndexEnd)}`;
-        const shortContext =
-          this.#optionShortContextByIdentifier.get(identifier);
-        if (shortContext !== undefined) {
-          const tokenRest = token.slice(shortIndexEnd);
-          if (this.#tryConsumeOptionShort(shortContext, tokenRest)) {
-            return true;
-          }
-          shortIndexStart = shortIndexEnd;
+      let start = 1;
+      for (const [option, end, valueStart] of this.#shortOptionsIn(token)) {
+        const inlined =
+          valueStart === undefined ? null : token.slice(valueStart);
+        this.#consumeOptionValues(option, inlined);
+        if (valueStart !== undefined || end === token.length) {
+          return true;
         }
-        shortIndexEnd++;
+        start = end;
       }
-      this.#throwUnknownOptionError(`-${token.slice(shortIndexStart)}`);
+      this.#throwUnknownOptionError(`-${token.slice(start)}`);
     }
     return false;
   }
@@ -225,28 +303,25 @@ export class ReaderArgs {
     this.#throwUnknownOptionError(identifier);
   }
 
-  #tryConsumeOptionShort(
-    shortContext: Context<ReaderOptionShortSpec>,
-    tokenRest: string,
-  ): boolean {
-    if (tokenRest.startsWith("=")) {
-      this.#consumeOptionValues(shortContext, tokenRest.slice(1));
-      return true;
+  *#shortOptionsIn(
+    token: string,
+  ): IterableIterator<
+    [Context<ReaderOptionShortSpec>, number, number | undefined]
+  > {
+    let start = 1;
+    for (let end = 2; end <= token.length; end++) {
+      const option = this.#optionShortContextByIdentifier.get(
+        `-${token.slice(start, end)}`,
+      );
+      if (option !== undefined) {
+        yield [option, end, shortOptionValueStart(option.spec, token, end)];
+        start = end;
+      }
     }
-    if (tokenRest.length === 0) {
-      this.#consumeOptionValues(shortContext, null);
-      return true;
-    }
-    if (shortContext.spec.consumeGroupRestAsValue) {
-      this.#consumeOptionValues(shortContext, tokenRest);
-      return true;
-    }
-    this.#consumeOptionValues(shortContext, null);
-    return false;
   }
 
   #consumeOptionValues(
-    context: Context<{ nextGuard: ReaderOptionNextGuard }>,
+    context: Context<ReaderOptionLongSpec>,
     valueInlined: string | null,
   ) {
     const value = { inlined: valueInlined, separated: new Array<string>() };
@@ -270,6 +345,10 @@ export class ReaderArgs {
       }
       // TODO - should we allow consuming the EOF token ?
       if (token === undefined) {
+        if (this.#completion) {
+          this.#pendingOption = spec.completion ?? null;
+          return;
+        }
         throw new TypoError(
           new TypoText(
             new TypoString(identifier, typoStyleConstants),
@@ -307,7 +386,7 @@ export class ReaderArgs {
       errorText.push(new TypoString(`, no options are registered.`));
     } else {
       errorText.push(new TypoString(`.`));
-      suggestTextPushMessage(
+      suggestHintMessage(
         errorText,
         inputIdentifier,
         candidatesIdentifiers.map((candidateIdentifier) => ({
@@ -318,6 +397,16 @@ export class ReaderArgs {
     }
     throw new TypoError(errorText);
   }
+}
+
+function shortOptionValueStart(
+  spec: ReaderOptionShortSpec,
+  token: string,
+  end: number,
+): number | undefined {
+  if (token[end] === "=") return end + 1;
+  if (spec.consumeGroupRestAsValue && end < token.length) return end;
+  return undefined;
 }
 
 function isValidOptionKey(name: string): boolean {

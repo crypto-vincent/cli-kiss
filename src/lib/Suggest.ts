@@ -1,14 +1,11 @@
 import { TypoSegment, TypoString, TypoText } from "./Typo";
 
-export function suggestTextPushMessage(
+export function suggestHintMessage(
   text: TypoText,
   query: string,
   candidates: Array<{ reference: string; hint: TypoSegment }>,
 ): void {
-  const reasonableHints = suggestReasonablePayloads(
-    query,
-    candidates.map(({ reference, hint }) => ({ reference, payload: hint })),
-  );
+  const reasonableHints = selectReasonables(query, candidates);
   if (reasonableHints.length === 0) {
     return;
   }
@@ -17,36 +14,38 @@ export function suggestTextPushMessage(
   text.push(new TypoString(` ?`));
 }
 
-function suggestReasonablePayloads<Payload>(
+export { suggestHintMessage as suggestTextPushMessage };
+
+function selectReasonables<Hint>(
   query: string,
-  candidates: Array<{ reference: string; payload: Payload }>,
-): Array<Payload> {
+  candidates: Array<{ reference: string; hint: Hint }>,
+): Array<Hint> {
   if (candidates.length === 0) {
     return [];
   }
   const sortedAlternatives = computeAndSortByDivergences(query, candidates);
   const divergenceThreshold = sortedAlternatives[0]!.divergence + 0.25;
-  const acceptablePayloads = new Array<Payload>();
-  for (const { divergence, payload } of sortedAlternatives) {
+  const acceptableHints = new Array<Hint>();
+  for (const { divergence, hint } of sortedAlternatives) {
     if (divergence > divergenceThreshold) {
       break;
     }
-    acceptablePayloads.push(payload);
+    acceptableHints.push(hint);
   }
-  return acceptablePayloads;
+  return acceptableHints;
 }
 
-function computeAndSortByDivergences<Payload>(
+function computeAndSortByDivergences<Hint>(
   query: string,
-  candidates: Array<{ reference: string; payload: Payload }>,
-): Array<{ divergence: number; payload: Payload }> {
+  candidates: Array<{ reference: string; hint: Hint }>,
+): Array<{ divergence: number; hint: Hint }> {
   const queryNormalized = query.toLowerCase().slice(0, 100);
-  const scored = candidates.map(({ reference, payload }) => {
+  const scored = candidates.map(({ reference, hint }) => {
     const referenceNormalized = reference.toLowerCase().slice(0, 100);
     const divergence =
       distanceDamerauLevenshtein(queryNormalized, referenceNormalized) /
       Math.max(queryNormalized.length, referenceNormalized.length);
-    return { divergence, reference, payload };
+    return { divergence, reference, hint };
   });
   return scored.sort((a, b) => a.divergence - b.divergence);
 }

@@ -1,9 +1,11 @@
 export * from "./lib/Command";
+export { complete } from "./lib/Complete";
 export * from "./lib/Operation";
 export * from "./lib/Option";
 export * from "./lib/Positional";
 export * from "./lib/Reader";
 export * from "./lib/Run";
+export * from "./lib/Shell";
 export * from "./lib/Suggest";
 export * from "./lib/Type";
 export * from "./lib/Typo";
